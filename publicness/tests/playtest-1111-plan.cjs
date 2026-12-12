@@ -19,7 +19,7 @@ function lay(s) {
   });
 }
 function playTo(phase, opts) {
-  opts = opts || {}; const s = S.create(cfg);
+  opts = opts || {}; const s = S.create(opts.config || cfg);
   for (;;) {
     lay(s);
     if (s.phase === 3) C.set(s, 'petition', 'choice', opts.petition || 'reflect');

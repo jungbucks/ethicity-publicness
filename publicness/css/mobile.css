@@ -365,3 +365,63 @@ body.phone-p .run-statusbar p, body.phone-l .run-statusbar p { font-size: 12px; 
 /* 엔딩·결과 지도도 같은 틀(P1-1): 왼쪽 지도, 오른쪽 내용 */
 @media (min-width: 960px) { body.minimal-ui:not(.minimal-text)[data-screen="ending"] .game { grid-template-columns: calc(var(--map-w, 700px) + 24px) minmax(0, 1fr); } body.minimal-ui:not(.minimal-text)[data-screen="ending"] .stage-col { padding: 12px; border-right: 0; } }
 body.minimal-ui:not(.minimal-text)[data-screen="result"] #stage { margin-inline: auto; max-height: none; }
+
+/* 휴대폰은 좁은 노선 도구 안에서 긴 청원·정책 문장을 읽지 않도록 따로 연다. */
+#decision-open {display:none}
+body:is(.phone-p,.phone-l) #plan-toolbar > .fair-card,
+body:is(.phone-p,.phone-l) .plan-actions:has(#decision-open) #btn-depart {display:none}
+body:is(.phone-p,.phone-l) #decision-open {display:block;min-height:44px;flex:none}
+body:is(.phone-p,.phone-l) .plan-actions #decision-open {flex:1;padding-inline:4px}
+body:is(.phone-p,.phone-l) #plan-toolbar > #decision-open {background:#edf8f5;color:#085641;border:1px solid #7eb8a8}
+/* 짧은 세로 화면에서도 도구 영역을 먼저 스크롤하지 않고 답할 수 있다. */
+body.phone-p[data-screen="plan"]:not(.ai-open) #plan-toolbar:has(#decision-open) {
+ padding-bottom:calc(60px + env(safe-area-inset-bottom))
+}
+body.phone-p[data-screen="plan"]:not(.ai-open) #plan-toolbar:has(#decision-open) .plan-actions {
+ position:fixed;left:0;right:0;bottom:0;margin:0!important;padding-inline:8px
+}
+@media(max-width:359px){
+ body.phone-p #plan-toolbar .plan-actions .btn {font-size:13px;padding-inline:5px}
+}
+body.phone-l[data-screen="plan"] #people-hud .people-hud-row {
+ display:flex;flex-wrap:nowrap;overflow-x:auto;scroll-snap-type:x proximity;gap:5px;scrollbar-width:thin
+}
+body.phone-l[data-screen="plan"] #people-hud .person-chip {flex:0 0 46%;scroll-snap-align:start}
+body.phone-l[data-screen="plan"] #plan-toolbar > * {flex-shrink:0}
+#fair-sheet {
+ position:fixed;inset:var(--writing-top,0px) 0 auto;margin:0 auto;
+ width:min(100vw,840px);height:var(--writing-height,100dvh);max-width:none;max-height:none;
+ box-sizing:border-box;padding:0 max(14px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));
+ border:none;border-radius:0;background:#fff;color:#142b4a;overscroll-behavior:contain;overflow-y:auto
+}
+#fair-sheet::backdrop {background:#10263bc9}
+#fair-sheet header {display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:4;padding:5px 0;border-bottom:1px solid #dbe3ec;background:white}
+#fair-sheet .fair-done {min-height:44px;padding:6px 16px;color:white;background:#164edb;border:0}
+#fair-sheet .fair-card {display:block;padding:0;margin:12px 0;border:0;max-height:none;overflow:visible}
+#fair-sheet .fair-card h3 {position:static;font-size:19px;margin:0 0 6px}
+#fair-sheet .fair-options {gap:6px}
+#fair-sheet .fair-option {padding:6px;min-height:46px}
+#fair-sheet .fair-why {margin:8px 0}
+#fair-sheet .fair-why-label {font-size:14px}
+#fair-sheet input {font-size:16px;min-height:46px;scroll-margin:60px 0 10px}
+#fair-sheet .fair-foot {font-size:14px}
+#fair-sheet .fair-answer {background:#f0f5fc;border-radius:12px;padding:12px;min-width:0}
+#fair-sheet .fair-frame {display:none}
+#fair-sheet .fair-question {min-width:0}
+#fair-sheet .fair-option[aria-pressed=true] {color:#143fa5;border-color:#245dd6;background:#deebff}
+#fair-sheet .fair-foot:has(.note-saved:empty):not(:has(#choice-required)) {display:none}
+#fair-sheet .fair-why {margin-bottom:0}
+@media(min-width:620px){
+ #fair-sheet .fair-card,#fair-sheet .fair-sub {display:grid;grid-template-columns:1fr 1fr;column-gap:16px;align-content:start;align-items:start}
+ #fair-sheet .fair-sub {grid-column:1/-1}
+ #fair-sheet.short-writing header {padding:0}
+ #fair-sheet.short-writing .fair-question {font-size:14px;line-height:1.4}
+ #fair-sheet.short-writing .fair-answer {padding:0 6px}
+ #fair-sheet.short-writing .fair-options {margin-bottom:0}
+ #fair-sheet.short-writing .fair-why {margin-top:4px}
+ #fair-sheet.short-writing .fair-card {margin-top:4px}
+}
+@media(max-width:960px),(max-height:500px) {
+ body[data-screen="result"]:has(.note-blank:focus) .result-next-bar {position:static}
+ .think-note input.note-blank {min-height:46px;scroll-margin-block:60px}
+}

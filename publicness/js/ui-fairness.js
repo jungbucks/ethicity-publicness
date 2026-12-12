@@ -13,7 +13,17 @@
     var L = LABELS[kind], cur = field(s, kind).choice, box = App.el('div', { 'class': 'fair-options', role: 'group', 'aria-label': legend });
     PB.Choices.KINDS[kind].values.forEach(function (v) {
       var b = App.el('button', { type: 'button', id: L.ids[v], 'class': 'btn fair-option', 'data-choice': v, 'aria-pressed': String(cur === v) }, L.values[v]);
-      b.addEventListener('click', function () { PB.Choices.set(s, kind, 'choice', v); App.save(); hooks.rerender('#' + L.ids[v]); });
+      b.addEventListener('click', function () {
+        PB.Choices.set(s, kind, 'choice', v);
+        var saved=App.save(), sheet=b.closest('#fair-sheet');
+        if (!sheet) { hooks.rerender('#' + L.ids[v]); return; }
+        // 모바일은 창을 닫을 때 한 번만 지도를 다시 그려 입력 위치를 유지한다.
+        box.querySelectorAll('button').forEach(function(n){n.setAttribute('aria-pressed',String(n===b));});
+        var need=required(App,s), msg=sheet.querySelector('#choice-required');
+        if(msg){if(need)msg.replaceWith(need);else msg.remove();}
+        sheet.querySelector('#'+L.id+'-saved').textContent=App.savedText(saved);
+        sheet.querySelector('.fair-done').textContent=need?'닫기':'선택 완료';
+      });
       box.appendChild(b);
     });
     return box;

@@ -19,7 +19,10 @@ function season(opt, totals) {
 }
 // 실제 엔진: 무난한 계획 + 6~8단계 2대 임차(검토자가 재현한 계획)
 function lateLease(seed) {
-  const s = S.create(cfg, { mode: 'random', seed });
+  // 당시 보상으로 과거 파산 및 저장본을 재현한다.
+  const prior = copy(cfg);
+  delete prior.finance.service.stops.find(stop => stop.id === 'F').amount;
+  const s = S.create(prior, { mode: 'random', seed });
   for (;;) { T.lay(s, T.moderate(s), s.phase >= 6 ? 2 : 0); T.answer(s); assert.deepEqual(S.validate(s), []); S.startRun(s); S.finishRun(s); S.nextPhase(s); if (s.stage === 'ending') return s; }
 }
 
@@ -92,15 +95,15 @@ test('2번: 랜덤(도전) 기본 지원금 8,000원 — 도전 세팅에만 적
   assert.equal(T.play(SEED, 8000, 'heavyLate').end.cause, 'complete');
 });
 
-test('2번: 주제가 권하는 계획(교사 시드) — AI ‘소외 지역’ 제안을 매 단계 적용하면 5,000원은 7단계 계약 종료, 8,000원은 완주', () => {
+test('2번: 주제가 권하는 계획(교사 시드) — AI ‘소외 지역’ 제안을 매 단계 적용하면 5,000원은 6단계 계약 종료, 8,000원은 학기 말 파산', () => {
   const B0 = cfg.challenge.finance.basePerBus;
   const reach = T.trace(SEED, 'ai-reach'); assert.equal(reach.length, 8);
-  assert.deepEqual([T.judge(reach, B0, 5000).end, T.judge(reach, B0, 5000).phase], ['contract', 7]);
-  assert.equal(T.judge(reach, B0, 8000).end, 'complete');
-  // 예전 기준 균형 계획(tools/econ-review.cjs balanced): 5,000원은 8단계 계약 종료 → 8,000원은 계약은 지키고 8단계까지 운행(이 시드는 학기 말 잔액이 0원 근처)
+  assert.deepEqual([T.judge(reach, B0, 5000).end, T.judge(reach, B0, 5000).phase], ['contract', 6]);
+  assert.equal(T.judge(reach, B0, 8000).end, 'bankrupt');
+  // 예전 기준 균형 계획(tools/econ-review.cjs balanced): 외곽 15,000원 기준으로 기본 지원금 5,000원은 7단계 계약 종료, 8,000원은 학기 말 파산
   const bal = T.trace(SEED, 'balanced');
-  assert.deepEqual([T.judge(bal, B0, 5000).end, T.judge(bal, B0, 5000).phase], ['contract', 8]);
-  assert.notEqual(T.judge(bal, B0, 8000).end, 'contract'); assert.ok(Math.abs(T.judge(bal, B0, 8000).balance) < 5000);
+  assert.deepEqual([T.judge(bal, B0, 5000).end, T.judge(bal, B0, 5000).phase], ['contract', 7]);
+  assert.equal(T.judge(bal, B0, 8000).end, 'bankrupt'); assert.equal(Math.round(T.judge(bal, B0, 8000).balance), -30085);
   // 다시 세는 방식(단계 수지는 기본 지원금에 선형)이 실제로 그 값으로 돌린 결과와 같은지: 무난 + 4~8단계 2대 임차
   for (const B of [5000, 8000]) { const direct = T.play(SEED, B, 'heavyMid'), j = T.judge(T.trace(SEED, 'heavyMid'), B0, B); assert.deepEqual([j.end, j.phase, Math.round(j.balance)], [direct.end.cause, direct.end.phase, Math.round(direct.end.balance)], B + '원'); }
 });

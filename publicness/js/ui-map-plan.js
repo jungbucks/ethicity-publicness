@@ -9,6 +9,46 @@
   function app(){return PB.App;}
   function button(id,text,fn){var b=app().el('button',{id:id,type:'button','class':'btn',onclick:fn},text);return text==='×'?PB.Icons.label(b,'close','닫기'):id==='btn-lease'?PB.Icons.label(b,'plus',text.replace(/^\+\s*/,'')):b;}
   function redraw(){app().keepFocus=true;app().render();}
+  function mobileDecision(App,bar,actions,card){
+    var needed=PB.Choices.required(App.s).length>0;
+    var topic=card.querySelector('.fair-sub')?'청원과 요금':card.id==='petition-card'?'청원':'무임승차';
+    var open=button('decision-open',topic+(needed?' 답하기':' 다시 보기'),function(){
+      var sheet=App.el('dialog',{id:'fair-sheet','aria-labelledby':'fair-heading'});
+      var head=App.el('header'), done=button('decision-done',needed?'닫기':'선택 완료',function(){sheet.close();});
+      done.classList.add('fair-done');
+      head.append(App.el('strong',{id:'fair-heading'},App.s.phase+'단계 · '+topic),done);
+      [card].concat(Array.from(card.querySelectorAll('.fair-sub'))).forEach(function(section){
+        var question=App.el('div',{'class':'fair-question'}), answer=App.el('div',{'class':'fair-answer'});
+        var column=question;
+        Array.from(section.children).forEach(function(n){
+          if(n.classList.contains('fair-sub'))return;
+          if(n.classList.contains('fair-options'))column=answer;
+          column.appendChild(n);
+        });
+        section.prepend(question,answer);
+      });
+      card.querySelectorAll('.fair-why-label').forEach(function(n){n.textContent='이유 (선택)';});
+      card.querySelectorAll('input').forEach(function(n){
+        n.placeholder='생각을 적어 보세요';
+        n.setAttribute('enterkeyhint','done');
+        n.addEventListener('keydown',function(e){if(e.key==='Enter'&&!e.isComposing)n.blur();});
+      });
+      sheet.append(head,card);
+      bar.appendChild(sheet);
+      sheet.addEventListener('close',function(){
+        if(!sheet.isConnected)return;
+        sheet.remove();
+        redraw();
+        var back=document.getElementById('decision-open');
+        if(back)back.focus({preventScroll:true});
+      },{once:true});
+      sheet.showModal();
+    });
+    open.setAttribute('aria-haspopup','dialog');
+    open.dataset.needed=String(needed);
+    if(needed){open.classList.add('btn-primary');actions.appendChild(open);}
+    else bar.insertBefore(open,card);
+  }
   function say(text){var m=document.querySelector('#map-plan-message');if(m)m.textContent=PB.Names?PB.Names.text(text):text;}
   /* 노선·버스는 번호 대신 색 이름(js/route-names.js, 2026-11-02) — R(2) = ‘초록 노선’, B(id) = ‘초록 버스’·‘대기 버스’ */
   function R(num){return PB.Names.route(num);}function B(id,num){return PB.Names.bus(id,null,num);}
@@ -279,6 +319,7 @@
      *   ③ 단계 배너가 알림 줄에 떠 있는 동안만, 배너가 사라지며 칸이 늘어날 만큼만 내려 둔다 → 배너가 첫 클릭에 사라져도 카드의 버튼은 제자리(그 클릭이 빗나가지 않게 — 2026-11-11 플레이테스트 3의 까닭은 그대로 지킴)
      *   ④ 학생이 스크롤한 뒤에 칸 크기가 바뀌면 보이던 아래쪽을 기준으로 맞춘다(버튼이 손가락 밑에서 달아나지 않게) */
     var fcard=bar.querySelector('.fair-card'),fairProg=false;
+    if(fcard)mobileDecision(App,bar,actions,fcard);
     var fairKey=fcard?(fcard.id||'card')+':'+App.s.phase:null;if(fairMem.key!==fairKey)fairMem={key:fairKey,top:null,ch:0};
     var fairSet=function(v){var max=Math.max(0,fcard.scrollHeight-fcard.clientHeight);v=Math.max(0,Math.min(max,Math.round(v)));if(Math.abs(fcard.scrollTop-v)>=1){fairProg=true;fcard.scrollTop=v;}fairMem.ch=fcard.clientHeight;fcard.classList.toggle('more-below',max-v>2);};
     var pinFair=function(){

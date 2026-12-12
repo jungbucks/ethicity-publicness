@@ -16,9 +16,10 @@
 .map-banner.is-outside { z-index: 40; right: auto; margin: 0; }
 
 /* ── 새 정류장: 고리(2.6초) + 이름표 배지 ── */
-.net-stop .new-ring { fill: none; stroke: var(--sem-action); stroke-width: 3; transform-box: fill-box; transform-origin: center; animation: new-ring 1.3s ease-out 2; }
+.net-stop.new-stop:not(.selected,.flash,.dropped,.pass) circle:first-child {fill:#ebfffa;stroke:#007e73;stroke-width:3}
+.net-stop .new-ring { fill:none;stroke:#00bdad;stroke-width:3;pointer-events:none;filter:drop-shadow(0 0 3px #00e3c1);transform-box:fill-box;transform-origin:center;animation:new-ring 1s ease-out 3 forwards }
 @keyframes new-ring { from { opacity: 1; transform: scale(.7); } to { opacity: 0; transform: scale(1.5); } }
-.net-label .net-new { padding: 0 6px; border-radius: 8px; background: var(--sem-action); color: #fff; font-size: 11px; font-weight: 700; line-height: 1.6; }
+.net-label .net-new { padding: 0 6px; border-radius: 8px; background: #006c61; color: #fff; font-size: 11px; font-weight: 700; line-height: 1.6; }
 /* ── 새 버스: 대기 칸에서 반짝임 ── */
 .depot-bus.is-new { position: relative; animation: new-bus 0.9s ease-in-out 3; box-shadow: 0 0 0 3px var(--sem-action); }
 @keyframes new-bus { 50% { box-shadow: 0 0 0 7px #2563eb40; } }

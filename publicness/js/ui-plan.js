@@ -476,7 +476,11 @@
     return {noBus:c.noBus,lines:out};
   }
   /* 이유 안내(2026-11-10): 답은 골랐는데 이유가 비었으면 같은 단계의 첫 출발 클릭에서만 한 번 안내하고 이유 칸으로 포커스. 안내 여부는 P에만(저장 안 함) */
-  function whyNudge(s){var k=UI.fairness&&UI.fairness.kindOf(s);if(!k)return false;var f=PB.Choices.get(s,k);P.nudged=P.nudged||{};if(!f||!f.choice||f.why||P.nudged[k])return false;P.nudged[k]=true;P.nudge=k;render('#'+k+'-why');return true;}
+  function whyNudge(s){
+    // 휴대폰의 답변 창에는 이유가 선택 사항이라고 명시한다.
+    if(document.querySelector('body:is(.phone-p,.phone-l) #decision-open'))return false;
+    var k=UI.fairness&&UI.fairness.kindOf(s);if(!k)return false;var f=PB.Choices.get(s,k);P.nudged=P.nudged||{};if(!f||!f.choice||f.why||P.nudged[k])return false;P.nudged[k]=true;P.nudge=k;render('#'+k+'-why');return true;
+  }
   function departCheck(){
     var s=st(),body=document.querySelector('#confirm-depart-body'),c=departLines(s),show=c.lines.slice(0,3),rest=c.lines.slice(3);body.textContent='';
     /* 2026-11-18 P0-2: 이유가 없으면 빈 확인창(제목·버튼만)을 띄우지 않고 바로 출발 */

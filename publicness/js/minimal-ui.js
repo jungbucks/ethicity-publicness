@@ -8,7 +8,7 @@
  function cfgNow(){return PB.App&&PB.App.s?PB.App.s.config:PB.config;}
  function won(n){return PB.Narrative.won(n);}
  var tips={bus:'버스 칩을 노선 위로 옮겨 보세요.',cut:'선을 두 번 누르면 그 구간만 지워져요.',/* 2026-11-09 교사 플레이테스트 3: 구간 지우기를 몰랐음 — 첫 노선 뒤 버스 안내 다음에 한 번 */
-  service:function(){var c=cfgNow(),F=c.finance.service,s=PB.App&&PB.App.s,list=F.stops.filter(function(x){return !s||x.fromPhase<=s.phase;}).map(function(x){return x.label;});return list.join('·')+'에 버스가 '+F.minStops+'번 이상 서면 곳마다 '+won(F.amount)+'을 받아요.';},
+  service:function(){return PB.UI.Econ.conditionText(PB.App&&PB.App.s,true);},
   lease:'빌린 버스는 이번 단계만 써요.',
   subsidy:function(){var F=cfgNow().finance;return '기본 지원은 버스 1대에 '+won(F.basePerBus)+', 보유비는 1대에 '+won(F.holding)+'이에요.';},
   finance:function(){var s=PB.App&&PB.App.s;return s&&PB.Session.financeRule(s)==='balance-streak'?'누적 잔액이 '+PB.Session.NEGATIVE_LIMIT+'번 연속 0원 미만이면 운영 계약이 끝나요. 마지막 단계가 끝난 뒤 0원 미만이어도 파산이에요.':'마지막 단계가 끝난 뒤 누적 잔액이 0원 미만이면 파산이에요.';},

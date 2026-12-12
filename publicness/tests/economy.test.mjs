@@ -63,7 +63,8 @@ test('service subsidy needs real buses stopping there, pays each published condi
   const onlyF = planned({ mode: 'default' }, [[['F', 'C'], [1]], [['A', 'G'], [2]]]);
   k = costs(onlyF);
   assert.equal(k.service.find((c) => c.id === 'F').met, true); assert.equal(k.service.find((c) => c.id === 'D').met, false);
-  assert.equal(k.subsidyService, cfg.finance.service.amount, '하나를 놓쳐도 나머지는 받는다');
+  assert.equal(k.subsidyService, 15000, '외곽 마을만 충족하면 15,000원');
+  assert.deepEqual(cfg.finance.service.stops.map(x=>[x.id,Sim.serviceAmount(cfg.finance.service,x)]),[['F',15000],['D',20000],['K',20000]]);
   // 같은 계획에 승객이 하나도 없어도 수행분은 같다
   const res = Sim.run({ g: S.graph(onlyF), config: onlyF.config, phase: 1, plan: S.toPlan(onlyF), requests: [] });
   assert.equal(res.costs.subsidyService, k.subsidyService); assert.equal(res.costs.fare, 0);

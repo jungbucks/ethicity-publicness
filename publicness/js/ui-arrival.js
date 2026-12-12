@@ -1,6 +1,6 @@
 /* 새 단계 도착(2026-11-01 단계 전 설명 줄이기): 단계 전 안내 화면 대신 지도 위에서 바뀐 것을 보여 준다.
  *  · 배너 한 줄(‘3단계 · 변화기 · 신도시가 생겼어요 · 버스 +1’) — 첫 클릭이나 3초 뒤 사라짐, aria-live
- *  · 새 정류장 강조 고리 2.6초 + 이름표 ‘새 정류장’ 배지(지도 네트워크층), 새 버스는 대기 칸에서 반짝임, 새 인물 얼굴은 출발 정류장(기존 얼굴층)
+ *  · 새 정류장 강조 고리 3초 + 이름표 ‘새 정류장’ 배지(지도 네트워크층), 새 버스는 대기 칸에서 반짝임, 새 인물 얼굴은 출발 정류장(기존 얼굴층)
  *  · 1단계 첫 노선 코치: 지도 위 말풍선 + 손가락(출발할 정류장 → 이어 갈 정류장). 모달 없음. 도움말에서 다시 보기
  *  · 텍스트 모드 계획 패널 맨 위 #stage-brief: 시각적으로 뺀 문장(바뀐 것·새 인물 원래 대사·오늘 요청·학기 말 기준·이번 목표)을 그대로
  *  · 도움말 ‘규칙과 재정’ — 지원금·공공서비스 수행분·임차·재정 규칙·대기 기준·이동 요청(예전 단계 안내의 표를 한곳에) */
@@ -130,7 +130,19 @@
   }
   function newMarks(A) {
     var a = arrivalNow(A);
-    if (A.net) A.net.setOptions({ newNodes: a ? a.changes.places.map(function (n) { return n.id; }) : [], newAt: a ? (a.perf || performance.now()) : 0 });
+    var ids=a?a.changes.places.map(function(n){return n.id;}):[];
+    if (A.net) A.net.setOptions({newNodes:ids,newAt:a?a.glowAt||0:0});
+    if(a && a.at && ids.length && !a.glowQueued){
+      a.glowQueued=true;
+      root.requestAnimationFrame(function beginGlow(){
+        if(arrivalNow(A)!==a)return;
+        if(!netReady(A)||document.querySelector('dialog[open]')||!document.querySelector('.net-label.is-new')){
+          root.setTimeout(beginGlow,120);return;
+        }
+        a.glowAt=performance.now();
+        A.net.setOptions({newNodes:ids,newAt:a.glowAt});
+      });
+    }
     if (!a) return;
     var fresh = performance.now() - (a.perf || 0) < 4000;
     if (fresh && !a.unmark) a.unmark = setTimeout(function () { document.querySelectorAll('.depot-bus.is-new, .map-person.is-new').forEach(function (n) { n.classList.remove('is-new'); }); }, Math.max(0, 4000 - (performance.now() - (a.perf || 0))));
@@ -253,7 +265,7 @@
     if (s) rows.push(['버스·노선', '이번 단계는 버스 ' + s.owned + '대 · 노선 최대 ' + S.routeLimit(s) + '개로 운영해요. 출발하면 ' + A.clock(0) + '~' + A.clock(cfg.bus.window) + '의 하루 운행이 시작돼요.']);
     if (cfg.river) rows.push(['강 건너기', '강을 건너는 구간(외곽 마을·복지관 쪽)은 다리로 돌아가서, 지도에서 보는 것보다 ' + cfg.river.factor + '배 멀어요. 시간·연료비 모두 그만큼 더 들어요.']);
     rows.push(['기본 지원', '기본 제공 차량 1대마다 ' + A.won(F.basePerBus) + '(보유비 대당 ' + A.won(F.holding) + '의 일부) · 보유비는 쉬어도 들어요.']);
-    rows.push(['공공서비스 수행분', s ? PB.UI.Econ.conditionText(s) : '외곽 마을·병원에 실제로 달리는 버스가 운행 시간 안에 ' + F.service.minStops + '회 이상 정차하면 곳마다 ' + A.won(F.service.amount) + '(승객 수와 무관, 단계 정산 때 지급)']);
+    rows.push(['공공서비스 수행분', PB.UI.Econ.conditionText(s)]);
     rows.push(['추가 임차', '이번 단계에만 1대 ' + A.won(F.lease.fee) + ', 최대 ' + F.lease.perPhase + '대 · 다음 단계에 자동으로 다시 빌리지 않아요.']);
     if (s) rows.push(['재정 규칙', A.financeRuleText(s)]);
     if (cfg.service && cfg.service.maxWait != null) rows.push(['대기 기준', '한 번 이동에 버스를 ' + A.duration(cfg.service.maxWait) + ' 넘게 기다리면 그날은 세지 않아요.']);
@@ -269,7 +281,7 @@
     var screen = document.body.dataset.screen;
     // 계획·운행이 아닌 화면: 지도 밖(알림 줄·지도 옆 칸)에 놓였던 알림은 지도 안으로 돌려놓는다(지도와 함께 숨음)
     var tn = $('#minimal-toast'), st0 = $('#stage'); if (tn && st0 && screen !== 'plan' && screen !== 'run' && tn.parentNode !== st0) { resetInto(tn, st0); delete tn.dataset.placed; }
-    if (screen !== 'plan') { ['#map-banner', '#first-coach', '#coach-finger'].forEach(function (q) { var n = $(q); if (n) n.remove(); }); clearInterval(coachTimer); coachTimer = null; var ap = arrivalPhase(A); if (A.net) A.net.setOptions({ newNodes: ap ? ap.changes.places.map(function (n) { return n.id; }) : [], newAt: ap ? (ap.perf || 0) : 0 }); return; }
+    if (screen !== 'plan') { ['#map-banner', '#first-coach', '#coach-finger'].forEach(function (q) { var n = $(q); if (n) n.remove(); }); clearInterval(coachTimer); coachTimer = null; var ap = arrivalPhase(A); if (A.net) A.net.setOptions({ newNodes: ap ? ap.changes.places.map(function (n) { return n.id; }) : [], newAt: 0 }); return; }
     banner(A); newMarks(A); coach(A); brief(A);
   }
   // 지도를 다시 그릴 때마다(틀 크기·카메라가 바뀐 뒤) 손가락·말풍선 자리를 다시 맞춘다

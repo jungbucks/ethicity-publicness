@@ -618,6 +618,32 @@
     var fitT = null; function onResize() { clearTimeout(fitT); fitT = setTimeout(function () { if (App.s) { App.fitFrame(); if (App.view && App.view.refit) App.view.refit(); if (App.net) App.net.redraw(); } }, 80); }
     root.addEventListener('resize', onResize); root.addEventListener('orientationchange', onResize);
     if (root.visualViewport) root.visualViewport.addEventListener('resize', onResize); /* 휴대폰 브라우저 주소창·아래 바가 나타나고 사라질 때도 다시 맞춤 */
+    // 화면 키보드가 열리면 입력 중인 줄을 실제로 보이는 영역 안에 둔다.
+    function fitWriting(){
+      var sheet=$('#fair-sheet'), field=document.activeElement, vv=root.visualViewport;
+      if(vv && vv.scale>1.01)return;
+      var top=vv?vv.offsetTop:0, height=vv?vv.height:root.innerHeight;
+      if(sheet){
+        sheet.classList.toggle('short-writing',height<240 && root.innerWidth>=620);
+        sheet.style.setProperty('--writing-height',height+'px');
+        sheet.style.setProperty('--writing-top',top+'px');
+      }
+      if(!field || !field.matches('.note-blank') || (!sheet && root.innerWidth>960 && height>500))return;
+      if(sheet && sheet.classList.contains('short-writing') && field===sheet.querySelector('input') && height>=148){
+        sheet.scrollTop=0;
+        return;
+      }
+      var r=field.getBoundingClientRect(), start=top+(sheet?58:4);
+      if(r.top>=start && r.bottom<=top+height-8)return;
+      if(sheet)sheet.scrollTop+=r.top-start-6;
+      else field.scrollIntoView({block:'center',behavior:'instant'});
+    }
+    document.addEventListener('focusin',function(e){if(e.target.closest('#fair-sheet,.think-note'))root.requestAnimationFrame(fitWriting);});
+    root.addEventListener('resize',fitWriting);
+    if(root.visualViewport){
+      root.visualViewport.addEventListener('resize',fitWriting);
+      root.visualViewport.addEventListener('scroll',fitWriting);
+    }
     // 노선 번호 표시(설정, 기본 끔) — 지도 끝 점·노선 칩·문구에 번호를 함께(js/route-names.js)
     var rn = $('#opt-route-numbers'); if (rn && PB.Names) { rn.checked = PB.Names.showNumbers(); document.body.classList.toggle('route-numbers', rn.checked); rn.addEventListener('change', function (e) { PB.Names.setShowNumbers(e.target.checked); if (App.s) { App.keepFocus = true; App.render(); if (App.net) App.net.redraw(); } }); }
     App.motion = !!root.__pbReduceMotion;

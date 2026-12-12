@@ -95,9 +95,16 @@
         var n = st.nodes[id], p = project(n.x, n.y), sel = st.selected.indexOf(id) >= 0, can = !st.selectable.length || st.selectable.indexOf(id) >= 0 || sel;
         var g = svgEl('g', { 'class': 'net-stop' + (sel ? ' selected' : '') + (can ? '' : ' muted') + (flashT[id] && performance.now() - flashT[id] < 900 ? ' flash' : '') + (passing[id] && !at[id] ? ' pass' : '') + (drop.stops.indexOf(id) >= 0 ? ' dropped' : ''), 'data-node': id }, gStop);
         if (passing[id]) g.setAttribute('data-pass', passing[id].join(','));
-        // 이번 단계에 새로 생긴 정류장(2026-11-01): 처음 2.6초 강조 고리(지도 배너와 함께), 이름표엔 ‘새 정류장’ 배지
-        if (st.newNodes.indexOf(id) >= 0 && performance.now() - st.newAt < 2600) svgEl('circle', { 'class': 'new-ring', cx: p.left, cy: p.top, r: T.stop + 10 }, g);
+        // 기본 원이 항상 첫 자식이어야 노선 상태별 테두리와 흰 바탕이 유지된다.
         svgEl('circle', { cx: p.left, cy: p.top, r: T.stop }, g);
+        if(st.newNodes.indexOf(id)>=0){
+          g.classList.add('new-stop');
+          var elapsed=performance.now()-st.newAt;
+          if(st.newAt && elapsed<3000){
+            var ring=svgEl('circle',{'class':'new-ring',cx:p.left,cy:p.top,r:T.stop+7},g);
+            ring.style.animationDelay=-elapsed+'ms';
+          }
+        }
         /* 서는 노선 색 점은 원 안에(2026-11-05 P0-1: 원 밖 작은 눈금은 눈에 안 띄어, 지나가는 노선과 구분되지 않았다). 점이 없는 원 = 서지 않는 곳 */
         (at[id] || []).forEach(function (c, k, all) {
           var n2 = all.length, rr = n2 === 1 ? 5.4 : n2 === 2 ? 3.8 : 3.2, ang = -Math.PI / 2 + k * 2 * Math.PI / n2, R = n2 === 1 ? 0 : n2 === 2 ? 4 : 4.6;
@@ -348,7 +355,7 @@
       facePos: function (id) { return facePos[id] || null; },
       setOptions: function (o) {
         if ('showWait' in o) st.showWait = !!o.showWait; if ('show' in o) st.show = !!o.show; if ('service' in o) st.service = o.service || {}; if ('profit' in o) st.profit = o.profit || null; if ('drop' in o) st.drop = o.drop || null;
-        if ('newNodes' in o) { var was = st.newNodes.join(), at = o.newAt || 0; st.newNodes = o.newNodes || []; if (was !== st.newNodes.join() || at !== st.newAt) { st.newAt = at; var left = 2700 - (performance.now() - at); if (st.newNodes.length && left > 0) root.setTimeout(redraw, left); } }
+        if ('newNodes' in o) { var was = st.newNodes.join(), at = o.newAt || 0; st.newNodes = o.newNodes || []; if (was !== st.newNodes.join() || at !== st.newAt) { st.newAt = at; var left = 3050 - (performance.now() - at); if (at && st.newNodes.length && left > 0) root.setTimeout(redraw, left); } }
         redraw();
       },
       redraw: redraw, draw: draw,

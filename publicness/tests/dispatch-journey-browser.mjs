@@ -37,6 +37,33 @@ try {
      const before=await draft();assert.equal(before.buses[0].routeNum,1);
      await p.reload();await click('#btn-continue');await skip();assert.deepEqual(await draft(),before);
     }
+    if(width===375 && total===5 && (phase===3||phase===4)){
+      const kind=phase===3?'petition':'elder';
+      if(phase===3){
+        await p.setViewportSize({width:844,height:390});
+        await loc('body.phone-l').waitFor();
+        await loc('.new-stop .new-ring').first().waitFor({state:'attached',timeout:5500});
+        assert.equal(await loc('.new-stop .new-ring').first().evaluate(n=>getComputedStyle(n).animationName),'none');
+      }
+      await loc('#decision-open').click();
+      await loc(phase===3?'#petition-reflect':'#elder-keep').click();
+      const field=loc('#'+kind+'-why');
+      await field.fill('이동을 돕기 위해');
+      if(phase===3){
+        await p.setViewportSize({width:844,height:165});
+        await loc('#fair-sheet.short-writing').waitFor();
+        const rect=await field.boundingBox();
+        assert.ok(rect.y>=44 && rect.y+rect.height<=165);
+        await p.setViewportSize({width:375,height:812});
+        await loc('body.phone-p').waitFor();
+      }
+      await loc('#decision-done').click();
+      await loc('#decision-open[data-needed=false]').waitFor();
+      await loc('#decision-open').click();
+      assert.equal(await field.inputValue(),'이동을 돕기 위해');
+      await loc('#decision-done').click();
+      await loc('#btn-depart').waitFor();
+    }
     await p.evaluate(()=>{
      const s=PB.App.s;
      for(const kind of PB.Choices.required(s)){
@@ -129,6 +156,15 @@ try {
       S.finishRun(s);PB.App.go('result');
     });
     await loc('#btn-next-phase').waitFor();
+    if(width===375 && total===5 && phase===3){
+      await p.setViewportSize({width:844,height:210});
+      await loc('#note-ai-why').fill('학생들이 기다려서');
+      await p.waitForTimeout(200);
+      const field=await loc('#note-ai-why').boundingBox();
+      assert.ok(field.y>=0 && field.y+field.height<=210,'result note stays visible');
+      await loc('#note-ai-why').blur();
+      await p.setViewportSize({width:375,height:812});
+    }
     if(phase>1){
       assert.ok(await loc('#dispatch-trend').isVisible());
       assert.match(await loc('#dispatch-trend').innerText(),/도착률 .* → .*이동 요청/);

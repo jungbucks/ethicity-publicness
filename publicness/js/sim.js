@@ -56,13 +56,14 @@
   }
   // 공공서비스 수행 조건: 이번 단계에 공개된 정류장마다 ‘실제로 달린 버스가 운행 시간 안에 N번 이상 정차’. 승객 수와 무관,
   // 노선만 그리고 버스를 안 보내면 정차 0번. 조건마다 따로 지급(하나를 놓쳐도 나머지는 받는다)
+  function serviceAmount(service, stop) { return stop.amount == null ? service.amount : stop.amount; }
   function serviceChecks(config, g, phase, timelines) {
     var S = config.finance.service, W = config.bus.window;
     if (!S) return [];
     return S.stops.filter(function (x) { return x.fromPhase <= phase && g.has(x.id); }).map(function (x) {
       var n = 0;
       timelines.forEach(function (tl) { tl.visits.forEach(function (v) { if (v.node === x.id && v.kind === 'stop' && v.t <= W) n++; }); });
-      return { id: x.id, label: x.label, need: S.minStops, stops: n, met: n >= S.minStops, amount: S.amount };
+      return { id: x.id, label: x.label, need: S.minStops, stops: n, met: n >= S.minStops, amount: serviceAmount(S,x) };
     });
   }
 
@@ -467,6 +468,7 @@
   }
   var api = { run: run, unfinishedReasons:unfinishedReasons, occupancyAt: occupancyAt, operatingRoutes: operatingRoutes, judgePetition: judgePetition, stuckAt: stuckAt, structural: structural, transfersNeeded: transfersNeeded, noRoute: noRoute, hash: hash };
   root.PB = root.PB || {};
+  api.serviceAmount = serviceAmount;
   root.PB.Sim = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

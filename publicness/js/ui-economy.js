@@ -52,9 +52,12 @@
     });
     return ul;
   };
-  E.conditionText = function (s) {
-    var F = s.config.finance.service, list = F.stops.filter(function (x) { return x.fromPhase <= s.phase && S.graph(s).has(x.id); });
-    return list.map(function (x) { return x.label; }).join('·') + ' — 실제로 달리는 버스가 운행 시간 안에 ' + F.minStops + '회 이상 정차하면 곳마다 ' + won(F.amount) + '(승객 수와 무관, 단계 정산 때 지급)';
+  E.conditionText = function (s, brief) {
+    var F = (s ? s.config : PB.config).finance.service, g = s && S.graph(s);
+    var rewards = F.stops.filter(function (x) { return x.fromPhase <= (s ? s.phase : 1) && (!g || g.has(x.id)); })
+      .map(function(x){return x.label+' '+won(PB.Sim.serviceAmount(F,x));});
+    return '운행 시간 안에 '+F.minStops+'회 이상 정차하면 '+rewards.join(', ')+'을 받아요.'+
+      (brief?'':' 승객 수와 상관없이 단계 정산 때 지급해요.');
   };
   // 이번 단계 재정표(결과·계획 공통). expected면 ‘예상’ 문구
   E.financeTable = function (k, opts) {
