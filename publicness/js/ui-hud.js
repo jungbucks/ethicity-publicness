@@ -155,7 +155,32 @@
     if (trend) hud.appendChild(el('p', { id: 'hud-trend', 'class': 'trend-line' + (trend.warn ? ' warn' : '') }, trend.text));
     var row = el('div', { 'class': 'people-hud-row' }), t = tally(), trs = screen === 'plan' && PB.Session.residentTransfers ? PB.Session.residentTransfers(s) : [];
     var fcs = []; try { fcs = screen === 'plan' && PB.UI.residentForecast && s.draft && s.draft.buses.some(function (b) { return b.routeNum != null; }) ? PB.UI.residentForecast(s) : []; } catch (e) { fcs = []; }
-    residentsNow().forEach(function (rd) { row.appendChild(chip(rd, t[rd.id], trs.filter(function (x) { return x.id === rd.id; })[0] || null, fcs.filter(function (x) { return x.id === rd.id; })[0] || null)); });
+    var planning = screen === 'plan' && s.draft;
+    var assigned = planning ? routesNow() : [];
+    if (planning) {
+      var fleet = s.draft.buses, working = fleet.filter(function (b) { return b.routeNum != null; }).length;
+      var board = el('div', { 'class': 'dispatch-head' });
+      board.appendChild(el('b', null, '운행 관제실'));
+      board.appendChild(el('span', null, '배차 ' + working + '대'));
+      board.appendChild(el('span', null, '대기 ' + (fleet.length - working) + '대'));
+      hud.appendChild(board);
+    }
+    residentsNow().forEach(function (rd) {
+      var tr = trs.filter(function (x) { return x.id === rd.id; })[0] || null;
+      var fc = fcs.filter(function (x) { return x.id === rd.id; })[0] || null;
+      var button = chip(rd, t[rd.id], tr, fc);
+      if (planning) {
+        // 노선 연결과 시간·요금 기준을 포함한 도착 예측은 별개로 표시한다.
+        var out = pathFor(assigned, rd.o, rd.d);
+        var back = rd.returnTo && pathFor(assigned, rd.d, rd.returnTo);
+        var linked = out && (!rd.returnTo || back);
+        var status = linked ? (out.transfer || (back && back.transfer) ? '환승' : '직통') : tr ? '환승 초과' : '미연결';
+        button.appendChild(el('span', { 'class': 'dispatch-link' + (linked ? ' linked' : '') }, status));
+        button.title += ' · 노선 ' + status;
+        button.setAttribute('aria-label', button.title);
+      }
+      row.appendChild(button);
+    });
     hud.appendChild(row);
     // 운행 화면으로 바로 들어온 경우(새로고침 이어보기) 지도 얼굴층이 없으면 만든다
     var mp = document.querySelector('#map-people');
@@ -195,7 +220,15 @@
       else if (chain2) drawLegs(chain2, ' too-many');
       else { var c = P(rd.d), d2 = P(rd.returnTo); svg('line', { x1: c.left, y1: c.top, x2: d2.left, y2: d2.top, 'class': 'pp-missing' }, o); }
     }
-    [rd.o, rd.d].concat(rd.returnTo ? [rd.returnTo] : []).forEach(function (id, i) { var p = P(id); svg('circle', { cx: p.left, cy: p.top, r: 17, 'class': 'pp-ring ' + (i ? 'to' : 'from') }, o); });
+    [rd.o, rd.d].concat(rd.returnTo ? [rd.returnTo] : []).forEach(function (id, i) {
+      var p = P(id);
+      svg('circle', { cx: p.left, cy: p.top, r: 17, 'class': 'pp-ring ' + (i ? 'to' : 'from') }, o);
+      if (screen !== 'plan') return;
+      // 정류장 중심을 그대로 눌러 연결할 수 있도록 경로층은 클릭을 받지 않는다.
+      var label = i === 0 ? '출발' : rd.returnTo ? i + '차' : '도착';
+      svg('rect', { x: p.left - 17, y: p.top - 11, width: 34, height: 22, rx: 8, 'class': 'pp-badge' }, o);
+      svg('text', { x: p.left, y: p.top + 4, 'text-anchor': 'middle', 'class': 'pp-label' }, o).textContent = label;
+    });
     if (!timer) timer = setInterval(function () { if (!document.querySelector('#person-path')) { clearInterval(timer); timer = null; return; } drawPath(false); }, 400);
     /* 2026-11-12 랜덤 검토 2번: 갈아타는 곳 수를 늘 적는다(0번·1번 ○○·2번 이상이면 ‘이대로면 못 가요’) */
     var say = function (p, ch) {

@@ -1,6 +1,7 @@
 .minimal-switches{display:flex;gap:6px;justify-content:flex-end;padding:4px 12px}.minimal-switches .btn{font-size:12px;padding:6px 10px}
 body:not(.minimal-ui) #minimal-signals,.minimal-text #minimal-signals{display:none}
 .minimal-ui:not(.minimal-text) #title-sub,.minimal-ui:not(.minimal-text) #title-en,.minimal-ui:not(.minimal-text) #hook-2,.minimal-ui:not(.minimal-text) #screen-title .note{display:none}
+.minimal-ui:not(.minimal-text) #screen-title #hook-2{display:block;font-size:1rem;line-height:1.55;margin:12px 0 18px;word-break:keep-all}
 .minimal-ui:not(.minimal-text) .setting .radio b{display:block;font-size:16px}
 .minimal-ui:not(.minimal-text)[data-screen=plan] #plan-econ,.minimal-ui:not(.minimal-text) #map-plan-message,.minimal-ui:not(.minimal-text) .depot-cost,.minimal-ui:not(.minimal-text) #depot-hint,.minimal-ui:not(.minimal-text) .depot-empty,.minimal-ui:not(.minimal-text) #depot-h,.minimal-ui:not(.minimal-text) #no3d-note,.minimal-ui:not(.minimal-text) #text-routes,.minimal-ui:not(.minimal-text)[data-screen=run] #panel>:not(#emergency-dialog){display:none!important}
 .minimal-text #plan-text{display:block!important}.minimal-text #plan-text>*{display:revert}.minimal-text #text-routes{display:block!important}

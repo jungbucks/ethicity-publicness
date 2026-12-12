@@ -383,6 +383,10 @@ body.story-open { overflow: hidden; }
 @media (max-aspect-ratio: 1/1) {
   .story-dialog[open] { display: flex; flex-direction: column; justify-content: center; }
   .story-image { position: relative; inset: auto; height: auto; width: 100%; aspect-ratio: 16 / 9; }
+  .story-dialog[data-scene="intro"] .story-image {
+    height:min(90vw,48dvh);object-fit:cover;object-position:center;flex-shrink:1;min-height:0
+  }
+  .story-dialog[data-scene="intro"] .story-dialogue {flex-shrink:0}
   .story-dialogue { position: relative; padding: 24px; }
   .story-tools { z-index: 1; }
   .story-controls { align-items: flex-end; }
