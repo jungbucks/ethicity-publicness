@@ -130,6 +130,20 @@
  function think(App,s,h,last){
   var sec=el('section',{id:'result-think','class':'result-think','aria-labelledby':'result-think-h','data-phase':h.phase});
   sec.appendChild(el('h3',{id:'result-think-h'},'다음 운행 목표'));
+  var prev=s.history[s.history.length-2];
+  if(prev && prev.metrics.arrivalRate!=null && h.metrics.arrivalRate!=null){
+   var trend=el('div',{id:'dispatch-trend','class':'callout'});
+   var before=prev.metrics, now=h.metrics, rate=PB.Metrics.fmtRate;
+   trend.appendChild(el('strong',null,'지난 단계 → 이번 단계'));
+   trend.appendChild(el('p',null,'도착률 '+rate(before.arrivalRate)+' → '+rate(now.arrivalRate)+' · 이동 요청 '+before.N+'건 → '+now.N+'건'));
+   var oldZones=prev.scores && prev.scores.mobility, newZones=h.scores && h.scores.mobility;
+   if(oldZones && oldZones.zones && newZones && newZones.zones){
+    var id=PB.Narrative.thinkFocus(s.config,prev.phase,[],oldZones).pick;
+    var a=oldZones.zones[id], b=newZones.zones[id];
+    if(id && a && a.N && b && b.N)trend.appendChild(el('p',null,'지난번에 살펴본 '+App.nodeName(id)+' 출발 · 도착 '+a.done+'/'+a.N+'건 → '+b.done+'/'+b.N+'건'));
+   }
+   sec.appendChild(trend);
+  }
   var unseen=null;try{unseen=PB.UI.fairness&&PB.UI.fairness.seenStats?PB.UI.fairness.seenStats(s,h):null;}catch(e){unseen=null;}/* AI가 못 본 곳(2026-11-11): ‘AI가 본 이동과 실제 이동’ 카드와 같은 값 */
   var focus=PB.Narrative.thinkFocus(s.config,h.phase,s.current.result.passengers,h.scores&&h.scores.mobility,{unseen:unseen});if(focus.bridge)sec.appendChild(el('p',{'class':'think-bridge',id:'think-bridge'},focus.bridge));
   /* 2026-11-18 P1-5: AI가 다음 단계에 챙기는 ‘소외 지역’ — 계획 화면 AI 패널·‘AI라면?’과 같은 목록(Session.underserved) */

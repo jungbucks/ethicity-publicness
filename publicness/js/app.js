@@ -211,6 +211,9 @@
       var bottom = col.getBoundingClientRect().bottom + root.scrollY + parseFloat(getComputedStyle(document.body).paddingBottom || 0);
       H = Math.max(160, Math.floor(App.viewH() - (bottom - 160)));
       if (!planning) H = Math.max(160, H - 114); /* 운행으로 바로 들어옴(새로고침 이어보기): 계획 조작부 몫 212 − 알림 줄 52 − 운행 조작 줄 46 */
+      // 청원·정책을 고르는 단계부터는 조작부가 한 화면을 넘는다. 지도를 160px로
+      // 압축하면 뒤에 추가된 정류장이 이름표에 가려지므로 아래 조작부까지 스크롤한다.
+      if (App.s.phase >= 3) H = Math.max(H, Math.min(400, Math.round(col.clientWidth * 0.86)));
       st.style.height = H + 'px'; if (planning) phoneFrame = { key: pk, h: H }; return;
     }
     // 가로: 높이 = 보이는 높이 − 위아래 여백, 폭 = 지도 비율대로(오른쪽 패널 최소 340px, 지도 최소 화면 42%)

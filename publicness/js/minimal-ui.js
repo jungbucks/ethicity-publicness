@@ -32,14 +32,29 @@
  function set(on){root.MINIMAL_UI=!!on;PB.App.render();}
  function project(id){var n=PB.App.nodeXY(id);return PB.App.view.project(n.x,n.y);}
  var lastSvc='{}';
- function setService(map){var k=JSON.stringify(map);if(k===lastSvc||!PB.App||!PB.App.net)return;lastSvc=k;PB.App.net.setOptions({service:map});}
+ function setService(map){
+  var k=JSON.stringify(map);if(k===lastSvc||!PB.App||!PB.App.net)return;lastSvc=k;
+  var board=$('#service-board');
+  if(board){
+   board.replaceChildren();
+   Object.keys(map).forEach(function(id){
+    var item=map[id],cell=el('div',item.done?'met':'pending');
+    cell.title=item.title;
+    cell.append(el('strong',null,PB.UI.shortName(id)),el('span',null,item.progress),
+      el('small',null,item.reward.replace(' · 달성 예상','')));
+    board.appendChild(cell);
+   });
+   board.hidden=!board.childElementCount;
+  }
+  PB.App.net.setOptions({service:map});
+ }
  var profitOpen=false;
  function signals(){
   var layer=$('#minimal-signals'),s=PB.App.s;if(!layer)return;layer.replaceChildren();var oldProfit=$('#minimal-profit');if(oldProfit)oldProfit.remove();
   if(!root.MINIMAL_UI||full||!s||!['plan','run'].includes(document.body.dataset.screen)){setService({});return;}
   var E=PB.UI.Econ,expected=E.plan(s),k=expected.k,profit=el('div','minimal-profit');profit.dataset.profit=k.total;profit.id='minimal-profit';
   /* 금액 표시(2026-11-01): 노선이 없으면 숫자 대신 흐린 안내 / 운행 중에는 ‘지금까지’(운임·비용이 들어오는 대로, UI.Econ.live) + 옆에 작게 ‘예상’ */
-  var sign=function(n){n=Math.round(n);return (n>0?'+':'')+n.toLocaleString('ko-KR');},run=s.stage==='run'&&s.current&&s.current.result&&PB.UI.runState&&PB.UI.runState(),live=run&&E.live?E.live(s,PB.UI.runState().tf):null;
+  var sign=function(n){n=Math.round(n);return (n>0?'+':'')+n.toLocaleString('ko-KR');},run=s.stage==='run'&&s.current&&s.current.result&&PB.UI.runState&&PB.UI.runState(),live=run&&E.live?E.live(s,run.tf):null;
   if(s.stage==='plan'&&!s.draft.routes.some(function(r){return r.nodes.length>=2;})){profit.classList.add('empty');profit.append(el('small',null,'노선을 만들면 예상 수지가 나와요'));profit.setAttribute('aria-label','이번 단계 예상 수지 · 노선을 만들면 예상 수지가 나와요');}
   else if(live){profit.classList.add('live');profit.dataset.live=live.total;profit.dataset.running=live.running;profit.classList.toggle('negative',live.running<0);
    var pend=live.pending,settle='운행 종료 때 정산될 항목: 보유비 −'+won(pend.holding)+(pend.lease?', 임차료 −'+won(pend.lease):'')+', 공공서비스 수행분 +'+won(pend.service);
@@ -59,7 +74,7 @@
   if(s.stage==='plan'&&s.phase>1&&PB.App.phaseChanges&&PB.App.phaseChanges(s).buses>0)tip('phaseCost');
   var svc={},F=s.config.finance.service;
   (k.service||[]).forEach(function(c){var p=project(c.id),count=c.stops;
-   if(s.stage==='run'&&s.current&&s.current.result){var time=PB.UI.runState().tf;count=s.current.result.timelines.reduce(function(n,tl){return n+(tl.visits||[]).filter(function(v){return v.kind==='stop'&&v.node===c.id&&v.t<=time;}).length;},0);}
+   if(s.stage==='run'&&s.current&&s.current.result){var time=run?run.tf:(s.runCursor||0);count=s.current.result.timelines.reduce(function(n,tl){return n+(tl.visits||[]).filter(function(v){return v.kind==='stop'&&v.node===c.id&&v.t<=time;}).length;},0);}
    var ring=el('div','minimal-service');ring.style.left=p.left+'px';ring.style.top=p.top+'px';ring.setAttribute('role','img');var svcText=count>=c.need?c.need+'/'+c.need+'회 달성('+count+'회 정차)':count+'/'+c.need+'회 정차';ring.setAttribute('aria-label',c.label+' 공공서비스 '+svcText);ring.title=ring.getAttribute('aria-label');
    var data=PB.UI.Econ.serviceProgress(c,count,s.stage==='plan'?'expected':s.stage==='result'||s.stage==='ending'?'paid':'pending');
    svc[c.id]={text:data.progress+' · '+data.reward,progress:data.progress,reward:data.reward,done:data.done,title:data.title};

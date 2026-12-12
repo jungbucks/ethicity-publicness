@@ -611,11 +611,47 @@
     residentStates(R.s, m).forEach(function (r) { ul.appendChild(el('li', { 'data-resident': r.id, 'class': r.done ? 'done' : '' }, r.name + ' · ' + r.text)); });
   }
 
+  // 지도와 같은 시점의 승차 대기 인원만 집계한다. 노선이 없는 요청은 포함하지 않는다.
+  function showQueue(counts) {
+    var hud = $('#people-hud');
+    if (!hud || document.body.dataset.screen !== 'run') return;
+    var box = $('#queue-summary');
+    if (!box) {
+      box = el('div', {id:'queue-summary'});
+      box.append(el('strong'),el('span'),el('button',{type:'button',onclick:function(){
+        if(R && !R.done && (R.watch || R.peakStop))app().onNodeClick(R.watch || R.peakStop);
+      }}));
+      hud.prepend(box);
+    }
+    var total = 0, peak = 0, busiest = [];
+    Object.keys(counts).forEach(function(id) {
+      var n = counts[id] || 0;
+      total += n;
+      if (n > peak) { peak = n; busiest = [id]; }
+      else if (n && n === peak) busiest.push(id);
+    });
+    var lead = '승차 대기 ' + total + '명';
+    var detail = peak ? '최다 · ' + PB.UI.shortName(busiest[0]) + ' ' + peak + '명' +
+      (busiest.length > 1 ? ' 외 ' + (busiest.length - 1) + '곳' : '') : '정류장을 눌러 확인';
+    R.peakStop = busiest[0];
+    if (R.watch) detail = PB.UI.shortName(R.watch) + ' · ' + R.initialQueue + '→' + (counts[R.watch] || 0) + '명';
+    if (box.firstChild.textContent !== lead) box.firstChild.textContent = lead;
+    if (box.children[1].textContent !== detail) box.children[1].textContent = detail;
+    var track = box.lastChild, action = R.watch ? '해제' : '추적';
+    track.hidden = !R.watch && !peak;
+    if (track.textContent !== action) track.textContent = action;
+    track.setAttribute('aria-label',R.watch ? '정류장 추적 해제' : '대기가 가장 많은 정류장 추적');
+    box.title = R.watch ? '같은 정류장을 다시 누르면 대기가 가장 많은 곳을 표시합니다.' :
+      peak ? '대기가 가장 많은 곳 · ' + busiest.map(PB.UI.shortName).join(', ') + ' 각 ' + peak + '명' : lead;
+  }
+  UI.refreshQueue = function () { if (R && !R.done && R.counts) showQueue(R.counts); };
   function onMinute(App, m) {
     App.updateClock(m);
     var counts = {};
     Object.keys(R.wait).forEach(function (n) { counts[n] = R.wait[n][m]; });
     App.view.setWaiting(counts);
+    R.counts = counts;
+    showQueue(counts);
     renderLive(m);
     var feed = $('#run-feed');
     while (R.shown < R.items.length && R.items[R.shown].t <= m) {
@@ -772,6 +808,11 @@
     panel.appendChild(el('p', { 'class': 'note' }, '일반 버스 정원은 ' + cfg.bus.capacity + '명이에요.' + (s.config.challengeApplied && s.phase >= 6 ? ' 직행 버스는 정원 18명·주행 속도 1.5배예요.' : '') + (s.config.challengeApplied && s.phase >= 8 ? ' 광역 버스는 정원 24명이에요.' : '') + (hasEmergency(s) ? ' ' + fixSpan() + '에 한 번, ‘노선 고치기 · 한 번’으로 멈추고 정류장 하나 더하기·빼기나 버스 한 대 옮기기 중 하나를 바꿀 수 있어요. ' + FIX_RULE + ' 고친 것은 이번 운행에만 써요.' : ' 이번 단계는 출발하면 운행이 끝날 때까지 그대로 달려요. 3단계부터는 ' + fixSpan() + '에 한 번 노선을 고칠 수 있어요.') + ' ‘⏭ 다음 멈춤까지’는 ' + (hasEmergency(s) ? '노선을 고칠 수 있게 되는 ' + fixSpan().split('~')[0] + '이나 ' : '') + '주요 인물이 왕복을 마치거나 오늘 대기 기준을 넘긴 순간까지 빨리 간 뒤 멈춰요.' + ' 배속은 보는 속도만 바꾸고 결과는 같아요. 지나간 소식은 결과 화면의 ‘운행 기록’에서 다시 볼 수 있어요.'));
     panel.appendChild(el('p', { id: 'node-info', 'class': 'note', 'aria-live': 'polite' }));
     App.onNodeClick = function (id) {
+      if (R) {
+        R.watch = R.watch === id ? null : id;
+        R.initialQueue = R.counts && R.counts[id] || 0;
+        UI.refreshQueue();
+      }
       var n = R && R.wait[id] ? R.wait[id][Math.max(0, R.minute)] : 0;
       $('#node-info').textContent = App.nodeName(id) + ' 정류장: 지금 기다리는 사람 ' + (n || 0) + '명';
     };

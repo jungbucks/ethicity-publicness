@@ -88,6 +88,34 @@ body.phone-p .stage-col { position: static; display: grid; grid-template-columns
 body.phone-p .map-toolbar { grid-area: info; }
 body.phone-p #people-hud { grid-area: people; }
 body.phone-p #stage { grid-area: map; }
+#service-board {display:none}
+body.phone-p .stage-col:has(#stage.compact-network) { grid-template-areas:"info" "people" "map" "service" "strip" "tools" }
+#stage.compact-network #map-people,
+#stage.compact-network .bus-g.at-depot,
+#stage.compact-network .minimal-service,
+#stage.compact-network .net-service {display:none}
+#stage.compact-network .net-label {padding:1px 4px;gap:2px;line-height:1.4}
+#stage.compact-network .net-wait {padding:0 2px}
+#stage.compact-network .net-label.service-stop {outline:2px solid #13705a;outline-offset:-1px}
+body.phone-p #stage.compact-network ~ #service-board:not([hidden]) {
+ display:grid;grid-area:service;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);
+ border:1px solid #bed7ce;border-radius:8px;background:#f4faf7;padding:6px 0;
+ color:#153d36;font-size:12px;line-height:1.4;font-variant-numeric:tabular-nums
+}
+#service-board>div {padding:0 6px;word-break:keep-all}
+#service-board>div+div {border-left:1px solid #bed7ce}
+#service-board strong,#service-board span,#service-board small {display:block;font-size:inherit}
+#service-board strong {font-size:13px}
+#service-board small {text-wrap:balance}
+#service-board .met span {color:#086046;font-weight:800}
+#queue-summary {display:flex;align-items:center;justify-content:space-between;gap:6px;
+ padding:6px 10px;margin-bottom:5px;background:#142b4a;color:#fff;border-radius:8px;
+ font-size:14px;line-height:1.4;font-variant-numeric:tabular-nums}
+#queue-summary span {color:#d5e9ff;font-size:13px}
+#queue-summary button {background:#dcf3ff;color:#142b4a;border:0;border-radius:7px;min-width:44px;min-height:44px;font-size:13px;font-weight:700;cursor:pointer}
+#queue-summary strong {flex-shrink:0}
+#queue-summary:has(button:not([hidden])) {padding-block:2px;padding-right:3px}
+body.phone-l #queue-summary {padding-block:3px}
 body.phone-p #plan-toolbar { grid-area: tools; }
 body.phone-p .map-strip { grid-area: strip; }
 body.phone-p[data-screen="plan"] .map-strip { grid-area: info; }
@@ -260,7 +288,8 @@ body.phone-p #people-hud:has(.person-chip:nth-child(3):last-child) .dispatch-hea
  grid-column:auto;order:1;display:flex;flex-wrap:wrap;justify-content:center;
  align-content:center;gap:0 6px;padding:3px;margin:0
 }
-body.phone-p #people-hud .dispatch-head b {width:100%;justify-content:center}
+body.phone-p #people-hud:has(.person-chip:nth-child(3):last-child) .dispatch-head b {width:100%;justify-content:center}
+body.phone-p #people-hud .dispatch-head span {white-space:nowrap}
 body.phone-p #people-hud .dispatch-head span+span {padding-left:6px}
 body.phone-p[data-screen=plan] .person-chip:not(:has(.person-chip-next)) {
  grid-template-areas:"face name link count" "face time trip trip"

@@ -132,7 +132,7 @@
     /* Place chips beside route segments, away from the endpoint handles. */
     var v=app().view,placed=[],avoid=[];
     S.graph(app().s).nodes.forEach(function(id){var n=app().nodeXY(id);avoid.push(v.project(n.x,n.y));});
-    document.querySelectorAll('#map-people .map-person').forEach(function(f){avoid.push({left:parseFloat(f.style.left)+19,top:parseFloat(f.style.top)+19});});
+    document.querySelectorAll('#stage:not(.compact-network) #map-people .map-person').forEach(function(f){avoid.push({left:parseFloat(f.style.left)+19,top:parseFloat(f.style.top)+19});});
     var segs=segments();
     // 표시는 선 ‘옆’에 둔다(2026-10-27) — 선 위를 덮으면 그 구간을 두 번 눌러 없애거나 경유지를 당길 자리가 사라진다(짧은 구간은 정류장 반경과 겹쳐 아예 못 누름).
     // 선에서 표시 크기만큼 수직으로 비켜 놓고, 정류장·인물·다른 표시·(자기 노선의 다른 구간 포함) 다른 선에서 가장 먼 쪽을 고른다

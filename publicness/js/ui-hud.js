@@ -186,7 +186,11 @@
     var mp = document.querySelector('#map-people');
     if (screen === 'run' && PB.UI.mapPeople && (!mp || mp.dataset.phase !== String(s.phase))) PB.UI.mapPeople(A);
     if (picked.id) drawPath();
-    if (screen === 'run' && PB.UI.runState) { var rs = PB.UI.runState(); if (rs && s.current) live(s.current.result, rs.tf); }
+    if (screen === 'run' && PB.UI.runState) {
+      var rs = PB.UI.runState();
+      if (rs && s.current) live(s.current.result, rs.tf);
+      if (PB.UI.refreshQueue) PB.UI.refreshQueue();
+    }
   }
 
   function toggle(id) {

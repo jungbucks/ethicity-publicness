@@ -37,6 +37,7 @@
     }
     function applyBox() {
       var r = svg.getBoundingClientRect(), pad = Math.min(80, Math.max(54, Math.min(r.width, r.height) * .1));
+      if (r.width <= 520 && Object.keys(nodes).length >= 9 && document.body.classList.contains('phone-p')) pad = 31;
       // Keep a screen-pixel gutter even when a late-stage map spans many units.
       var scale = Math.min(Math.max(1, r.width - pad * 2) / baseBox.w, Math.max(1, r.height - pad * 2) / (baseBox.h + extraTop));
       var gutter = r.width && r.height ? pad / scale : 0;
@@ -172,7 +173,7 @@
       /* 2026-11-16 사용자: 버스가 너무 작음 → 화면에서 버스 폭이 약 BUS_PX(30px)가 되게 키운다(그림 폭 28칸 × 화면 배율). 옛: 좁은 지도(≤520px)만 1.25배 = 휴대폰에서 10px쯤 */
       var svgB = layers.buses.ownerSVGElement || layers.buses, wB = svgB.getBoundingClientRect().width, vbB = svgB.viewBox && svgB.viewBox.baseVal && svgB.viewBox.baseVal.width, busK = wB && vbB ? Math.max(1.25, Math.min(4.5, 30 / (28 * wB / vbB))) : 1.25;
       buses.forEach(function (b) {
-        var g = el('g', { 'class': 'bus-g', 'data-bus': b.id }, layers.buses);
+        var g = el('g', { 'class': b.num ? 'bus-g' : 'bus-g at-depot', 'data-bus': b.id }, layers.buses);
         var x = b.x * U + (b.dx || 0), y = b.y * U + (b.dy || 0);
         g.setAttribute('transform', 'translate(' + x + ' ' + y + ') scale(' + busK.toFixed(2) + ') translate(' + (-x) + ' ' + (-y) + ')');
         // 버스 = 작은 버스 모양(몸체 흰색 — 직행 7호차는 자두색, 띠는 노선색). 번호·인원 숫자 대신 정원 대비 차오르는 막대, 숫자는 마우스를 올렸을 때(title)

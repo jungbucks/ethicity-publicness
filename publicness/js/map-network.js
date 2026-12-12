@@ -46,6 +46,10 @@
       if (!st.show || !getView()) return;
       var T = opts.tokens(), box = stage.getBoundingClientRect(), narrow = box.width <= 520, faceSize = function (f) { return narrow ? 32 : f.size; };
       stage.classList.toggle('net-narrow', narrow);
+      // 정류장이 많은 세로 지도에서는 인물은 승객 목록에, 정차 조건은 지도 아래에 둔다.
+      var compact = narrow && Object.keys(st.nodes).length >= 9 && document.body.classList.contains('phone-p') &&
+        root.MINIMAL_UI && !document.body.classList.contains('minimal-text') && ['plan','run'].includes(document.body.dataset.screen);
+      stage.classList.toggle('compact-network', !!compact);
       svg.setAttribute('width', box.width); svg.setAttribute('height', box.height);
       routeSvg.setAttribute('width', box.width); routeSvg.setAttribute('height', box.height);
       // 지도 위 시계·운행 조작(opts.reserved)도 빈자리 찾기에서 막힌 곳으로 — 얼굴·이름표가 그 밑에 깔리지 않게
@@ -100,7 +104,7 @@
           svgEl('circle', { 'class': 'tick', cx: p.left + Math.cos(ang) * R, cy: p.top + Math.sin(ang) * R, r: rr, fill: c }, g);
         });
         var reserve=T.stop+7,session=root.PB.App&&root.PB.App.s;
-        if(root.MINIMAL_UI&&!document.body.classList.contains('minimal-text')&&session&&session.config.finance.service.stops.some(function(c){return c.id===id&&c.fromPhase<=session.phase;}))reserve=Math.max(reserve,34);
+        if(!compact&&root.MINIMAL_UI&&!document.body.classList.contains('minimal-text')&&session&&session.config.finance.service.stops.some(function(c){return c.id===id&&c.fromPhase<=session.phase;}))reserve=Math.max(reserve,34);
         placed.push({ x: p.left - reserve, y: p.top - reserve, w: reserve * 2, h: reserve * 2, kind: 'stop', id: id });
       });
       /* 노선 시작·끝 바깥의 색 점(끝 표시 원)은 없앴다(2026-11-16 사용자 지시 — 정류장 옆에 원이 하나 더 생겨 정류장처럼 보였다).
@@ -127,6 +131,7 @@
       var panSig = a0 ? Math.round(a0.left / 2) + ',' + Math.round(a0.top / 2) : '';
       var keepKey = ids.join(',') + '|' + Math.round(box.width) + 'x' + Math.round(box.height) + '|' + scaleSig + '@' + panSig + '|' + (st.showWait ? 'run' : 'plan') + '|' + Object.keys(st.service).join('') + '|' + (st.profit ? Object.keys(st.profit).map(function (k) { var q = st.profit[k]; return k + (q.tier === 'lo' && q.free > 0 ? q.free : ''); }).join(',') : '');
       // 잠깐 다른 크기가 됐다 돌아와도(긴급 조정 시트 등) 그 크기에서 처음 잡은 자리로 — 묶음별로 기억(최대 40개)
+      if (compact) keepKey += '|compact';
       if (keep.key !== keepKey) { if (!keeps[keepKey] && Object.keys(keeps).length >= 40) keeps = {}; keep = keeps[keepKey] = keeps[keepKey] || { key: keepKey, lab: {}, face: {}, svc: {} }; }
       // 카메라가 아직 자리 잡기 전(정류장이 틀 밖에 투영됨)의 배치는 기억하지 않는다 — 틀 안으로 끌어온 자리가 고정되면 이름표가 엉뚱한 곳에 남는다
       var settled = ids.every(function (id) { return P[id].left >= 0 && P[id].left <= box.width && P[id].top >= 0 && P[id].top <= box.height; });
@@ -165,14 +170,15 @@
         // P1-4(2026-11-02): 공공서비스 정류장(외곽 마을·병원 등)은 계획 중에도 정차 횟수와 지원금 조건을 이름표 옆에(6회를 채우면 색이 바뀜)
         if (st.service[id]) { var sv = document.createElement('span'); sv.className = 'net-service' + (st.service[id].done ? ' done' : ''); var progress=document.createElement('strong'),reward=document.createElement('span');progress.className='service-progress';progress.textContent=st.service[id].progress||st.service[id].text;reward.className='service-reward';reward.textContent=st.service[id].reward||'';sv.append(progress,reward); sv.title = st.service[id].title || sv.textContent; el.appendChild(sv);
           // 정차 횟수 글이 짧아져도(6회 채움 ✓) 처음 폭을 지켜 이름 글자가 움직이지 않게(P1-5 ②)
+          if (compact) { el.classList.add('service-stop'); sv.hidden=true; }
           if (keep.svc[id]) sv.style.minWidth = keep.svc[id] + 'px'; }
         labels.appendChild(el);
         if (sv && !keep.svc[id]) keep.svc[id] = sv.getBoundingClientRect().width;
         var baseW = el.getBoundingClientRect().width;
-        if (st.showWait && !pillW) { var probe = document.createElement('span'); probe.className = 'net-wait'; probe.textContent = '👤 88'; el.appendChild(probe); pillW = el.getBoundingClientRect().width - baseW; el.removeChild(probe); }
+        if (st.showWait && !pillW) { var probe = document.createElement('span'); probe.className = 'net-wait'; probe.textContent = compact ? '88명' : '👤 88'; el.appendChild(probe); pillW = el.getBoundingClientRect().width - baseW; el.removeChild(probe); }
         if (st.showWait && wait > 0) {
           var w = document.createElement('span'); w.className = 'net-wait' + (wait >= T.waitDanger ? ' danger' : wait >= T.waitCaution ? ' caution' : '');
-          w.textContent = '👤 ' + wait; w.title = n.name + ' 대기 ' + wait + '명'; el.appendChild(w); el.dataset.wait = wait;
+          w.textContent = compact ? wait + '명' : '👤 ' + wait; w.title = n.name + ' 대기 ' + wait + '명'; el.appendChild(w); el.dataset.wait = wait;
         }
         var own = placed.filter(function (q) { return q.kind === 'stop' && q.id === id; })[0];
         // w = 자리 잡기에 쓰는 폭(운행·결과는 대기 pill 자리 포함), real = 지금 그린 폭
@@ -209,7 +215,7 @@
         function hits(r, hud) { return placed.some(function (q) { return others(q) && (hud || q.kind !== 'hud') && overlap(r, q); }); }
         var best = null;
         // 0) 기본 자리가 다른 것과 안 겹치면 그대로 1) 옮길 때는 노선 선까지 피함 2) 선은 허용 3) 시계·조작 묶음 가장자리도 허용
-        if (inside[0].dir === lab.dir && inBox(inside[0]) && !hits(inside[0], false)) best = inside[0];
+        if (inside[0].dir === lab.dir && inBox(inside[0]) && !hits(inside[0], false) && !(compact && lines(inside[0]))) best = inside[0];
         else [[true, false], [false, false], [false, true]].some(function (pass) { return inside.some(function (r) { if (hits(r, pass[1]) || (pass[0] && lines(r)) || !mine(id, r)) return false; best = r; return true; }); });
         if (!best) best = inside.reduce(function (acc, r) {
           var sc = placed.reduce(function (sum, q) { if (!others(q)) return sum; return sum + area(r, q) * (WEIGHT[q.kind] || 1) + core(r, q); }, 0) + (lines(r) ? 40 : 0);
@@ -289,7 +295,7 @@
       facePos = {};
       /* 빈자리가 끝내 없을 때 얼굴이 덮어도 되는 순서: 시계 묶음 가장자리 < 번호 원 < 정류장 여백 ≪ 이름표·다른 얼굴(이름표·얼굴은 다른 길이 정말 없을 때만) */
       var FACE_W = { label: 1000, face: 1000, stop: 4, cap: 20, hud: 1, pad: 3 };
-      st.faces.forEach(function (f) {
+      if (!compact) st.faces.forEach(function (f) {
         var n = st.nodes[f.node]; if (!n) return;
         var p = project(n.x, n.y), s = faceSize(f), g2 = T.stop + 4, best = null, was = keep.face[f.id], leastK = Infinity;
         if (was && settled) best = { x: p.left + was.dx, y: p.top + was.dy, w: s, h: s }; // 같은 묶음이면 처음 자리 그대로(P1-5 ②)
