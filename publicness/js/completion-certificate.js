@@ -2,6 +2,27 @@
  * Keep this standalone file identical across the five independent games. */
 (function (root) {
   'use strict';
+  // 게임별로 키를 분리해 다른 탭의 완주 기록을 덮어쓰지 않는다. 이름과 인증서 번호는 저장하지 않는다.
+  var badgeKey = 'ethicity.passport.v1.';
+  var badges = [
+    ['data', '데이터 러너', '데이터 러너 자격증', '#343181', '#91f9ff', 'M27 21h20l-8 12h10L29 53l5-14H23z'],
+    ['privacy', '프라이버시', '프라이버시 수호자', '#045954', '#94f3d1', 'M36 19l14 6v10q0 10-14 17-14-7-14-17V25z M29 35l5 5 9-10'],
+    ['transparency', '투명성', '명예 탐정', '#723917', '#ffd984', 'M42 41l10 10 M45 32a12 12 0 1 1-24 0 12 12 0 0 1 24 0 M28 32l4 4 6-7'],
+    ['publicness', '공공성', '마을버스 운영자', '#133d78', '#9bdcff', 'M23 43V26q0-5 13-5t13 5v17q0 3-3 3H26q-3 0-3-3z M23 36h26 M30 41h1m10 0h1 M28 47v4m16-4v4 M33 26h6'],
+    ['luna-aiip', '지식재산권', 'AI 아이돌 프로듀서', '#502b80', '#ffcaef', 'M34 21a16 16 0 1 0 17 20A16 16 0 0 1 34 21z M45 20v10m-5-5h10'],
+    ['city', '윤리시티', '윤리시티 명예시민', '#51311d', '#ffdc71', 'M21 28l9 7 6-13 6 13 9-7-4 16H25z M26 50h20']
+  ];
+  function emblem(b, locked) {
+    var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 72 76');
+    svg.setAttribute('aria-hidden', 'true');
+    // 아래 도형과 색은 위의 고정 도안만 사용한다.
+    svg.innerHTML = '<path fill="' + b[3] + '" stroke="' + b[4] + '" stroke-width="2" d="M36 3 65 15v27Q65 59 36 73 7 59 7 42V15Z"/>' +
+      '<path fill="none" stroke="' + b[4] + '" stroke-width="1.5" opacity=".72" d="M36 9 59 19v23q0 12-23 24Q13 54 13 42V19Z"/>' +
+      '<path stroke="' + b[4] + '" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none" d="' +
+      (locked ? 'M26 33h20v16H26z M30 33v-5a6 6 0 0 1 12 0v5 M36 40v3' : b[5]) + '"/>';
+    return svg;
+  }
   function create(options) {
     var key = 'completion-certificate.' + options.game + '.v1';
     var storage = options.storage;
@@ -63,6 +84,7 @@
     var ready = lock(function () {
       var r = read();
       if (!r) r = write({ v: 1, game: options.game, run: token(), completedAt: null, name: null, id: null });
+      if (r.completedAt) collect();
       seen = r.run;
     });
     ready.catch(function () { /* Shown by mount; never break game startup. */ });
@@ -75,6 +97,9 @@
         return r;
       }); }).catch(function () { blocked = true; return null; });
     }
+    function collect() {
+      try { storage.setItem(badgeKey + options.game, '1'); } catch (_) { /* 인증서 발급은 계속한다. */ }
+    }
     function completeNow() {
       var r = checked();
       if (!r) {
@@ -86,6 +111,7 @@
         write(r);
       }
       seen = r.run;
+      collect();
       return Object.assign({}, r);
     }
     function issueNow(name) {
@@ -274,6 +300,39 @@
       function node(tag, value, cls) {
         var n = document.createElement(tag); if (value) n.textContent = value; if (cls) n.className = cls; return n;
       }
+      function passport() {
+        var currentBadge = badges.find(function (b) { return b[0] === options.game; });
+        if (!currentBadge) return;
+        var book = node('div', '', 'cc-passport');
+        function refresh() {
+          var saved = badges.slice(0, 5).map(function (b) {
+            try { return storage.getItem(badgeKey + b[0]) === '1'; } catch (_) { return false; }
+          });
+          var persisted = saved[badges.indexOf(currentBadge)];
+          saved[badges.indexOf(currentBadge)] = true;
+          var count = saved.filter(Boolean).length;
+          var award = count === 5 ? badges[5] : currentBadge;
+          var head = node('div', '', 'cc-award');
+          var title = node('div');
+          title.append(node('span', '윤리시티 패스포트 · ' + count + '/5'), node('strong', award[2]));
+          head.append(emblem(award, false), title);
+          var list = node('ul', '', 'cc-pins');
+          badges.slice(0, 5).forEach(function (b, i) {
+            var item = node('li', '', saved[i] ? 'earned' : 'locked');
+            item.title = b[2] + (saved[i] ? ' 획득' : ' 미획득');
+            item.setAttribute('aria-label', item.title);
+            item.append(emblem(b, !saved[i]), node('span', b[1]));
+            list.appendChild(item);
+          });
+          var message = count === 5 ? '다섯 게임을 모두 마쳐 명예시민 배지를 받았어요.' :
+            '다섯 게임을 모두 마치면 명예시민 배지를 받아요.';
+          book.replaceChildren(head, list, node('p', message, 'cc-note'),
+            node('p', persisted ? '같은 브라우저의 이 사이트에 저장돼요. 공용 기기에서는 다른 사람의 배지도 함께 보여요.' : '배지를 저장하지 못했어요. 이 화면에서만 볼 수 있어요.', 'cc-note'));
+        }
+        book.addEventListener('passport-update', refresh);
+        refresh();
+        section.prepend(book);
+      }
       async function render() {
         section.replaceChildren();
         if (shown) { URL.revokeObjectURL(shown); shown = null; }
@@ -284,6 +343,7 @@
         var r;
         try { r = await complete(); } catch (e) { status.textContent = e.message; section.appendChild(status); return; }
         if (!section.isConnected) return;
+        passport();
         if (!r.name && !opened) {
           var cta = node('button', '인증서 받기', 'cc-cta'); cta.type = 'button';
           cta.addEventListener('click', async function () { opened = true; await render(); var first = section.querySelector('input'); if (first) first.focus(); });
@@ -355,6 +415,11 @@
   if (typeof module !== 'undefined' && module.exports) module.exports = { create: create };
   else {
     root.CompletionCertificate = { create: create };
+    root.addEventListener('storage', function (event) {
+      if (event.key && event.key.indexOf(badgeKey) === 0) {
+        document.querySelectorAll('.cc-passport').forEach(function (book) { book.dispatchEvent(new Event('passport-update')); });
+      }
+    });
     var script = document.currentScript;
     if (script && script.dataset.game) root.GameCertificate = create({ game: script.dataset.game, prefix: script.dataset.prefix, title: script.dataset.title, art: script.dataset.art, figure: script.dataset.figure, artFocus: script.dataset.artFocus, paper: script.dataset.paper, ink: script.dataset.ink, accent: script.dataset.accent });
   }
