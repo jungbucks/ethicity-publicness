@@ -17,3 +17,24 @@ test('storage corruption fails closed',async()=>{const {c,map}=setup();await c.c
 test('failed write never claims success',async()=>{const {c,fail}=setup();await c.complete();fail();await assert.rejects(async()=>c.issue('이름'),/저장/);assert.equal((await c.get()).name,null);});
 test('unsupported locks fail closed without breaking startup',async()=>{const {options}=setup();options.locks={};const c=create(options);await assert.rejects(async()=>c.complete(),/HTTPS/);assert.equal(await c.begin(),null);});
 test('failed game reset can explicitly block certificate',async()=>{const {c}=setup();await c.complete();await c.issue('이전 학생');c.block();await assert.rejects(async()=>c.get(),/저장/);});
+
+test('blocked tab still detects a newer run and cannot overwrite it on retry',async()=>{
+  const {c,make}=setup(), other=make();
+  await Promise.all([c.get(),other.get()]);
+  c.block();
+  const newer=await other.begin();
+  assert.equal(c.current(),false);
+  assert.equal(await c.begin(),null);
+  assert.equal((await other.get()).run,newer.run);
+});
+test('retry after a failed wipe starts a clean run without reviving an old certificate',async()=>{
+  const {c}=setup();
+  await c.complete();
+  const previous=await c.issue('이전 학생');
+  c.block();
+  await assert.rejects(()=>c.get());
+  const next=await c.begin();
+  assert.notEqual(next.run,previous.run);
+  assert.equal(next.name,null);
+  await assert.rejects(()=>c.issue('다음 학생'),/완료/);
+});

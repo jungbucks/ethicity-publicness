@@ -61,7 +61,8 @@
     Object.keys(groups).forEach(function (k) { (k === 'buses' && busRenderer ? busScene : scene).add(groups[k]); });
     var nodes = {}, stops = {}, hits = [], zoneGroups = {}, routeSegs = {}, busMesh = {}, lastBus = {};
     var labelEls = { stop: {}, wait: {}, bus: {} }, drivingSegments = null, drivingRoadKey = '';
-    var frameBox = null, fullBox = null, animateNext = false, camAnim = null, reduced = false, dirty = true, bounds = null, board = null, rising = null, prevIds = null, waitingNow = {}, currentRoutes = [];
+    var disposed = false, pending = null, fallback = null, observer;
+    var frameBox = null, fullBox = null, animateNext = false, camAnim = null, reduced = false, bounds = null, board = null, rising = null, prevIds = null, waitingNow = {}, currentRoutes = [];
 
     // 3D 버스 모델(assets/models/bus.js, 없거나 실패하면 상자 버스). 노선 색마다 띠를 칠한 재질을 하나씩 만든다
     var busGeo = null, busTex = null, busMats = {};
@@ -74,12 +75,12 @@
         geo.setAttribute('uv', new T.BufferAttribute(m.uv, 2));
         geo.setIndex(new T.BufferAttribute(m.index, 1));
         var img = new Image();
-        img.onload = function () {
+        img.onload = function () { if (disposed) return;
           var c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
           var x = c.getContext('2d'); x.drawImage(img, 0, 0);
           geo.computeBoundingBox();
           geo.translate(0, -geo.boundingBox.min.y, 0);
-          busTex = x.getImageData(0, 0, c.width, c.height); busGeo = geo; dirty = true;
+          busTex = x.getImageData(0, 0, c.width, c.height); busGeo = geo; invalidate();
         };
         img.src = d.texture;
       } catch (e) { busGeo = null; }
@@ -131,8 +132,8 @@
       var list = [['ground', art.ground]].concat(Object.keys(art.tiles || {}).map(function (k) { return [k, art.tiles[k]]; })), left = list.length;
       list.forEach(function (it) {
         var img = new Image();
-        img.onload = function () { envImg[it[0]] = img; if (--left === 0 && lastScene) setScene(lastScene); };
-        img.onerror = function () { if (--left === 0 && lastScene) setScene(lastScene); };
+        img.onload = function () { if (disposed) return; envImg[it[0]] = img; if (--left === 0 && lastScene) setScene(lastScene); };
+        img.onerror = function () { if (disposed) return; if (--left === 0 && lastScene) setScene(lastScene); };
         img.src = it[1];
       });
     })();
@@ -298,7 +299,7 @@
         geo.setIndex(new T.BufferAttribute(m.index, 1));
         // 텍스처에 밝기가 이미 들어 있어, 하늘빛+햇빛(합 1.3 이상)에 그대로 받으면 하얗게 날아간다 → 재질 색으로 한 단계 눌러 준다
         var mat = new T.MeshLambertMaterial({ color: 0xcccccc, flatShading: true }), img = new Image();
-        img.onload = function () { var t = new T.Texture(img); t.flipY = false; t.needsUpdate = true; mat.map = t; mat.needsUpdate = true; dirty = true; };
+        img.onload = function () { if (disposed) return; var t = new T.Texture(img); t.flipY = false; t.needsUpdate = true; mat.map = t; mat.needsUpdate = true; invalidate(); };
         img.src = d.texture;
         return (cache[id] = { geo: geo, mat: mat, w: d.posMax[0] - d.posMin[0], d: d.posMax[2] - d.posMin[2] });
       } catch (e) { return (cache[id] = false); }
@@ -322,10 +323,10 @@
       if ((root.PB.zoneModelData && root.PB.zoneModelData[id]) || loading[id]) return;
       loading[id] = true;
       var sc = document.createElement('script'); sc.src = 'assets/models/zone-' + id + '.js'; sc.async = true;
-      sc.onload = function () {
+      sc.onload = function () { if (disposed) return;
         var g = zoneGroups[id]; if (!g || g.userData.model) return;
         while (g.children.length) g.remove(g.children[0]);
-        buildZone(id, g); dirty = true;
+        buildZone(id, g); invalidate();
       };
       document.head.appendChild(sc);
     });
@@ -337,7 +338,7 @@
       if ((root.PB.stopModelData && root.PB.stopModelData[id]) || loading[id]) return;
       loading[id] = true;
       var sc = document.createElement('script'); sc.src = 'assets/models/' + id + '.js'; sc.async = true;
-      sc.onload = function () { if (lastScene) setScene(lastScene); };
+      sc.onload = function () { if (disposed) return; if (lastScene) setScene(lastScene); };
       document.head.appendChild(sc);
     });
 
@@ -414,7 +415,7 @@
       return { group: g, base: base, ring: halo, sign: sign, crowd: crowd, tier: tier, front: (D / 2 + 0.12) * STOP_SCALE };
     }
     var crowdVisible = true;
-    function setCrowd(v) { crowdVisible = !!v; Object.keys(stops).forEach(function (id) { if (stops[id].crowd) stops[id].crowd.visible = crowdVisible; }); dirty = true; }
+    function setCrowd(v) { crowdVisible = !!v; Object.keys(stops).forEach(function (id) { if (stops[id].crowd) stops[id].crowd.visible = crowdVisible; }); invalidate(); }
 
     function clear(g) { while (g.children.length) { var c = g.children.pop(); if (c.geometry) c.geometry.dispose(); } }
 
@@ -490,7 +491,7 @@
         labels.appendChild(l); labelEls.stop[id] = l;
       });
       if (currentRoutes.length) setRoutes(currentRoutes);
-      fit(); dirty = true;
+      fit(); invalidate();
     }
 
     function segKey(a, b) { return a < b ? a + b : b + a; }
@@ -599,7 +600,7 @@
           groups.routes.add(ring);
         });
       });
-      dirty = true;
+      invalidate();
     }
 
     var selectable = [], selected = [];
@@ -609,7 +610,7 @@
         s.base.material.color.setHex(isSel ? C.accent : C.stop);
         s.base.material.opacity = selectable.length && !can && !isSel ? 0.4 : 1;
       });
-      dirty = true;
+      invalidate();
     }
     function setSelectable(ids) { selectable = ids || []; paintStops(); }
     function setSelected(ids) { selected = ids || []; paintStops(); }
@@ -674,7 +675,7 @@
         labelEls.bus[b.id].setAttribute('aria-label',(root.PB&&root.PB.Names?root.PB.Names.bus(b.id,null,b.num):b.id+'호차')+(b.regional?' 광역 · 정원 24명':b.express?' 직행 · 정원 18명':'')+' · 탑승 '+(b.riders||0)+'명');
       });
       Object.keys(busMesh).forEach(function (id) { if (!seen[id]) { busMesh[id].visible = false; if (labelEls.bus[id]) {labelEls.bus[id].remove();delete labelEls.bus[id];} } else if (labelEls.bus[id]) labelEls.bus[id].style.display = ''; });
-      dirty = true;
+      invalidate();
     }
 
     var personGeo = null;
@@ -698,13 +699,13 @@
         if (!l) { l = document.createElement('div'); l.className = 'label-3d wait-num'; labels.appendChild(l); labelEls.wait[id] = l; placeLabels(); }
         if (l.textContent !== String(n)) l.textContent = n;
       });
-      dirty = true;
+      invalidate();
     }
 
     function flash(id) {
       if (reduced || !stops[id]) return;
       var s = stops[id], t0 = root.performance.now();
-      s.flashT0 = t0; dirty = true;
+      s.flashT0 = t0; invalidate();
     }
 
     function toScreen(x, y, z) {
@@ -716,7 +717,7 @@
     function laneOffset(a, b, num) { var o = laneWorld(a, b, num); return { dx: o.x * PX / K, dy: o.z * PX / K }; }
 
     function fit() {
-      if (!bounds) return;
+      if (disposed || !bounds) return;
       var r = container.getBoundingClientRect(), wdt = Math.max(1, r.width), hgt = Math.max(1, r.height);
       renderer.setSize(wdt, hgt, false);
       renderer.domElement.style.width = '100%'; renderer.domElement.style.height = '100%';
@@ -756,7 +757,7 @@
       /* P1-5 ②(2026-11-02 재수정): 옮겨 가는 0.6초 사이에 다시 맞추면(지도 틀이 자리 잡으며 크기가 바뀜) 진행 중인 이동의 끝을 새 맞춤으로 바꾼다.
        * 예전에는 이동이 옛 끝(옛 틀 크기 기준)으로 끝나 그대로 남았다가, 단계 도착 뒤 첫 클릭(다시 그리기)에 지도 전체 투영이 바뀌어 얼굴·이름표가 한꺼번에 움직였다 */
       else if (camAnim && target) { camAnim.to = target; setCam(camAnim.from); }
-      animateNext = false; camStart = target; fitSize = Math.round(wdt) + 'x' + Math.round(hgt); dirty = true; if (opts.onCamera) opts.onCamera();
+      animateNext = false; camStart = target; fitSize = Math.round(wdt) + 'x' + Math.round(hgt); invalidate(); if (opts.onCamera) opts.onCamera();
     }
     /* 2026-11-02 재검증 P1-5 ②: 카메라가 아직 자리 잡는 중인가 — 단계 전환 이동(0.6초) 중이거나, 마지막 맞춤 뒤 지도 틀 크기가 바뀌어 다시 맞춰야 할 때.
      * 그동안 이름표·얼굴·배너는 배치하지 않는다(map-network ready) — 예전에는 틀 밖으로 투영된 자리로 모두 오른쪽 아래 구석에 몰려 그려졌다가 다시 배치됐다 */
@@ -788,17 +789,34 @@
       });
     }
 
+    function cancelFrame() {
+      if (pending !== null) root.cancelAnimationFrame(pending);
+      if (fallback !== null) root.clearTimeout(fallback);
+      pending = fallback = null;
+    }
+    function invalidate() {
+      if (disposed || pending !== null || container.hidden || document.hidden) return;
+      pending = root.requestAnimationFrame(frame);
+      // Some embedded browsers throttle rAF. Only arm the fallback for requested frames.
+      fallback = root.setTimeout(frame, 100);
+    }
+    function visibilityChanged() {
+      if (document.hidden) cancelFrame();
+      else invalidate();
+    }
     function frame() {
+      cancelFrame();
+      if (disposed || container.hidden || document.hidden || container.offsetParent === null) return;
+      var flashing = false;
       var now = root.performance.now();
       if (camAnim) {
         var k = Math.min(1, (now - camAnim.t0) / 600), e = 1 - Math.pow(1 - k, 3), a = camAnim.from, b = camAnim.to;
         setCam({ l: a.l + (b.l - a.l) * e, r: a.r + (b.r - a.r) * e, t: a.t + (b.t - a.t) * e, b: a.b + (b.b - a.b) * e });
-        if (k >= 1) camAnim = null; dirty = true; if (opts.onCamera) opts.onCamera();
+        if (k >= 1) camAnim = null; if (opts.onCamera) opts.onCamera();
       }
       if (rising) {
         var f = Math.min(1, (now - rising.t0) / 800);
         if (zoneGroups[rising.id]) zoneGroups[rising.id].scale.y = 0.02 + 0.98 * (1 - Math.pow(1 - f, 3));
-        dirty = true;
         if (f >= 1) rising = null;
       }
       Object.keys(stops).forEach(function (id) {
@@ -806,20 +824,42 @@
         if (s.flashT0 == null) return;
         var f = (now - s.flashT0) / 1200;
         s.ring.visible = f < 1; s.ring.material.opacity = 0.6 * (1 - f);
-        if (f >= 1) s.flashT0 = null;
-        dirty = true;
+        if (f >= 1) s.flashT0 = null; else flashing = true;
       });
-      if (dirty && container.offsetParent !== null) {
-        renderer.render(scene, camera);
-        if (busRenderer) busRenderer.render(busScene, camera);
-        placeLabels();
-        dirty = false;
-      }
+      renderer.render(scene, camera);
+      if (busRenderer) busRenderer.render(busScene, camera);
+      placeLabels();
+      if (camAnim || rising || flashing) invalidate();
     }
-    (function loop() { frame(); root.requestAnimationFrame(loop); })();
-    root.setInterval(frame, 100);
-
-    if (root.ResizeObserver) new root.ResizeObserver(function () { fit(); frame(); }).observe(container);
+    function dispose() {
+      if (disposed) return;
+      disposed = true;
+      cancelFrame();
+      document.removeEventListener('visibilitychange', visibilityChanged);
+      if (observer) observer.disconnect();
+      var resources = new Set();
+      [scene, busScene].forEach(function (world) {
+        world.traverse(function (obj) {
+          if (obj.geometry) resources.add(obj.geometry);
+          if (obj.material) [].concat(obj.material).forEach(function (mat) {
+            if (mat.map) resources.add(mat.map);
+            resources.add(mat);
+          });
+        });
+      });
+      resources.forEach(function (res) { res.dispose(); });
+      if (sun.shadow.map) sun.shadow.map.dispose();
+      [renderer, busRenderer].forEach(function (r) {
+        if (r) { r.dispose(); r.domElement.remove(); }
+      });
+      labels.remove();
+    }
+    document.addEventListener('visibilitychange', visibilityChanged);
+    if (root.ResizeObserver) {
+      observer = new root.ResizeObserver(function () { if (!disposed && !container.hidden) { fit(); invalidate(); } });
+      observer.observe(container);
+    }
+    invalidate();
 
     root.PB.RoutePointer.attach(renderer.domElement,function(x,y,po){return root.PB.RoutePointer.pick(renderer.domElement,project,nodes,currentRoutes,x,y,function(a,b,num){var o=laneWorld(a,b,num);return{x:o.x/K,y:o.z/K};},po);},opts);
 
@@ -830,8 +870,8 @@
       refit: function () { fit(); }, moving: moving, contentAspect: contentAspect, setBuses: setBuses, setWaiting: setWaiting, setCrowd: setCrowd, flash: flash, project: project, setDrivingSegments: setDrivingSegments,
       projectRoad: function (x, y) { return toScreen(x * K, .18, y * K); }, laneOffset: laneOffset,
       setReducedMotion: function (v) { reduced = !!v; },
-      show: function (v) { container.hidden = !v; if (v) { fit(); dirty = true; frame(); } },
-      dispose: function () { renderer.dispose(); },
+      show: function (v) { if (disposed) return; container.hidden = !v; if (v) { fit(); frame(); } else cancelFrame(); },
+      dispose: dispose,
       __nodeIds: function () { return Object.keys(zoneGroups); },
       __pickForTest: function (id) { if (opts.onNode) opts.onNode(id); }
     };

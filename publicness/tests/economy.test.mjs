@@ -165,3 +165,23 @@ test('old saves (single subsidy + time-based move cost, deficit-count era) still
   S.beginPlan(r); S.startRun(r); const h = S.finishRun(r);
   assert.equal(M.costParts(h.metrics.costs).legacy, false); assert.equal(r.ledger.length, 2); assert.equal(S.balance(r), 156600 + h.metrics.costs.total);
 });
+
+test('이전 외곽 단가로 정산한 결과를 복원해도 기록과 장부가 일치하고 다음 단계부터 새 단가를 쓴다',()=>{
+  const P = require('./playtest-1111-plan.cjs');
+  const old = structuredClone(cfg);
+  delete old.finance.service.stops.find(x=>x.id==='F').amount;
+  for (const phase of [3,4,5]) {
+    const original = P.playTo(phase,{config:old});
+    const back = S.safeRestore(S.serialize(original),cfg);
+    const settled = back.history.at(-1);
+    assert.equal(back.current.metrics.costs.total,back.ledger.at(-1).total);
+    assert.deepEqual(back.current.result.costs,settled.metrics.costs);
+    assert.deepEqual(back.current.expected.costs,settled.expected.costs);
+    assert.equal(S.balance(back),S.balance(original));
+    assert.equal(back.current.result.costs.service.find(x=>x.id==='F').amount,20000);
+    if (phase===3) {
+      S.nextPhase(back); P.lay(back); S.startRun(back);
+      assert.equal(back.current.result.costs.service.find(x=>x.id==='F').amount,15000);
+    }
+  }
+});

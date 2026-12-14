@@ -853,7 +853,17 @@
     if (!s.config) s.config = baseConfig;
     if(s.stage==='run'&&typeof s.runCursor==='number'&&s.current&&s.current.plan){s.current=computeRun(s,s.current.plan);}
     else if (s.stage === 'run') { s.stage = 'plan'; s.current = null; s.resumedFromRun = true; }
-    else if (s.stage === 'result' && s.current && s.current.plan) { var keep = s.current.routeReportShown; s.current = computeRun(s, s.current.plan); s.current.routeReportShown = keep; }
+    else if (s.stage === 'result' && s.current && s.current.plan) {
+      var keep = s.current.routeReportShown;
+      var settled = s.history.find(function (h) { return h.phase === s.phase; });
+      s.current = computeRun(s, s.current.plan);
+      s.current.routeReportShown = keep;
+      // 재생용 운행은 다시 만들되, 단가 변경 전에 확정한 실제·예상 수지는 장부 작성 당시 값을 쓴다.
+      if (settled && settled.metrics && settled.metrics.costs) {
+        s.current.result.costs = s.current.metrics.costs = clone(settled.metrics.costs);
+        if (settled.expected && settled.expected.costs) s.current.expected.costs = clone(settled.expected.costs);
+      }
+    }
     else s.current = null;
     if (!s.ledger) rebuildLedger(s);
     // 예전 저장본(적자 3회 규칙 시절): 연속 마이너스 잔액 횟수를 정산 기록에서 다시 센다. 이미 끝난 계약(s.end)은 그대로 둔다

@@ -499,7 +499,13 @@
       : '중간에 돈이 모자라도 운행은 계속돼요. 마지막 단계가 끝난 뒤 누적 잔액이 0원 미만이면 파산으로 끝나요.';
   };
   // 다시 하기: 기본은 같은 시나리오, 랜덤은 같은 조건(같은 세팅 번호 → 같은 지도·수요·사건) 또는 새 랜덤 게임. 진행 상태는 모두 새로 만든다
+  function canRestart() {
+    if (!root.GameCertificate || root.GameCertificate.current()) return true;
+    App.toast('다른 탭에서 새 게임을 시작했어요. 새로고침한 뒤 이어서 진행해 주세요.');
+    return false;
+  }
   App.retry = function (kind) {
+    if (!canRestart()) return;
     var s = App.s, opt = kind === 'new' ? { mode: 'random' } : s.mode === 'default' ? { mode: 'default' } : { mode: s.mode, seed: s.seed };
     var certificateReset = PB.Storage.clearSave();
     if (root.GameCertificate) { if (certificateReset) root.GameCertificate.begin(); else root.GameCertificate.block(); }
@@ -508,6 +514,7 @@
     App.enterPlan();
   };
   App.startGame = function () {
+    if (!canRestart()) return;
     var chosen = document.querySelector('input[name=setting]:checked');
     var opt = App.seedParam.mode === 'fixed' ? { mode: 'fixed', seed: App.seedParam.seed } : { mode: chosen ? chosen.value : 'default' };
     var certificateReset = PB.Storage.clearSave(null, { keepDiag: !!App._keepDiag });
@@ -693,7 +700,7 @@
     $('#btn-tutorial-replay').addEventListener('click', function () { $('#help').close(); App.showTutorial(); });
     $('#btn-settings').addEventListener('click', function () { $('#settings').showModal(); });
     $('#restart-no').addEventListener('click', function () { $('#confirm-restart').close(); });
-    $('#restart-yes').addEventListener('click', function () { $('#confirm-restart').close(); PB.Storage.clearSave(); if (App.restartToNew && !App.s) { App.restartToNew = false; newGame(); } else location.reload(); });
+    $('#restart-yes').addEventListener('click', function () { $('#confirm-restart').close(); if (!canRestart()) return; PB.Storage.clearSave(); if (App.restartToNew && !App.s) { App.restartToNew = false; newGame(); } else location.reload(); });
     if (App.afterInit) App.afterInit();
   }
 

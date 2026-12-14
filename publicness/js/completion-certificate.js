@@ -46,7 +46,7 @@
     }
     function read() {
       try {
-        if (blocked || !storage) throw Error();
+        if (!storage) throw Error();
         var raw = storage.getItem(key);
         if (raw === null) return null;
         var r = JSON.parse(raw);
@@ -70,7 +70,9 @@
       if (!crypto || !crypto.getRandomValues) throw Error('이 브라우저에서는 인증서 번호를 만들 수 없어요. 최신 브라우저에서 열어 주세요.');
       return Array.from(crypto.getRandomValues(new Uint8Array(16)), function (n) { return n.toString(16).padStart(2, '0'); }).join('').toUpperCase();
     }
-    function checked() {
+    function checked(restarting) {
+      // A failed wipe blocks issuing a certificate, not comparing the current run or retrying a clean reset.
+      if (blocked && restarting !== true) throw Error(storageMessage);
       var r = read();
       if (seen && (!r || r.run !== seen)) throw Error('다른 탭에서 새 게임을 시작했어요. 새로고침한 뒤 이어서 진행해 주세요.');
       if (r) seen = r.run;
@@ -91,7 +93,7 @@
     function begin() {
       // Only the game's confirmed new-game/reset path calls this method.
       return ready.then(function () { return lock(function () {
-        checked();
+        checked(true);
         var r = { v: 1, game: options.game, run: token(), completedAt: null, name: null, id: null };
         write(r); seen = r.run; blocked = false;
         return r;
